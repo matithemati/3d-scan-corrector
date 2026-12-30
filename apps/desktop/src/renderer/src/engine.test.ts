@@ -1,3 +1,4 @@
+import { normalize } from "node:path";
 import { expect, test } from "vitest";
 import { pythonPath, readyPort } from "../../main/engine";
 import { readEvents } from "./engine";
@@ -26,7 +27,7 @@ test("ready line is recognised among other output", () => {
 
 test("python location per platform", () => {
   const o = { runtimeDir: "/r", engineDir: "/e" };
-  expect(pythonPath(o, "darwin")).toBe("/r/bin/python3");
+  expect(pythonPath(o, "darwin")).toBe(normalize("/r/bin/python3"));
   expect(pythonPath(o, "win32")).toMatch(/python\.exe$/);
-  expect(pythonPath({ ...o, runtimeDir: null }, "darwin")).toBe("/e/.venv/bin/python");
+  expect(pythonPath({ ...o, runtimeDir: null }, "darwin")).toBe(normalize("/e/.venv/bin/python"));
 });
