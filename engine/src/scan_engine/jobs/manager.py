@@ -15,12 +15,19 @@ import uuid
 from collections.abc import Iterator
 from multiprocessing.connection import Connection
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from ..api.schemas import JobStatus
 from ..project.store import Store
 
 _FINISHED = ("succeeded", "failed", "cancelled")
+
+
+class _Receiver(Protocol):
+    """The receiving end of a pipe. Python uses another class for it on Windows."""
+
+    def recv(self) -> Any: ...
+    def close(self) -> None: ...
 
 
 def _run(kind: str, project: Path, request: Any, secret: str | None, conn: Connection) -> None:
@@ -94,7 +101,7 @@ class JobManager:
             if job.status.kind == "export":
                 Store(project).clear_unfinished(Path(request.path))
 
-    def _pump(self, job: Job, recv: Connection) -> None:
+    def _pump(self, job: Job, recv: _Receiver) -> None:
         try:
             while True:
                 match recv.recv():
