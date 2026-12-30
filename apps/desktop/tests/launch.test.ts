@@ -75,6 +75,7 @@ beforeAll(async () => {
   const known = "THREE.Clock: This module has been deprecated.";
   page.on("console", (m) => {
     if (m.location().url.endsWith("/key")) return; // Chromium reports the wrong key that a test types on purpose
+    if (m.text().includes("GPU stall due to ReadPixels")) return; // screenshots on a computer without a graphics card
     if (["error", "warning"].includes(m.type()) && !m.text().startsWith(known)) problems.push(m.text());
   });
   page.on("pageerror", (e) => problems.push(e.message));
