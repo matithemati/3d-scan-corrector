@@ -40,13 +40,14 @@ def miss(a: Mesh, b: Mesh) -> np.ndarray:
     return cKDTree(b.vertices).query(a.vertices[::7])[0]
 
 
-def joined(*parts: Mesh) -> Mesh:
+def joined(*parts: Mesh, even: float = 0.1) -> Mesh:
     import manifold3d
 
     whole = manifold3d.Manifold()
     for m in parts:
         whole += manifold3d.Manifold(manifold3d.Mesh64(m.vertices, m.faces.astype(np.uint64)))
-    out = whole.to_mesh64()
+    # Where two parts almost touch, joining leaves slivers that cross. A merged scan has none.
+    out = (whole.simplify(even) if even else whole).to_mesh64()
     return Mesh(np.asarray(out.vert_properties)[:, :3], np.asarray(out.tri_verts).astype(np.int32))
 
 

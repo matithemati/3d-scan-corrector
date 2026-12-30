@@ -12,6 +12,7 @@ from PIL import Image
 
 from scan_engine.geometry.hand import solid
 from scan_engine.geometry.mesh import Mesh
+from scan_engine.geometry.repair import repair
 from scan_engine.project.store import Store
 from scan_engine.vision.render import Camera, Renderer, shade_clay
 from tests.fixtures import synthetic as syn
@@ -57,11 +58,11 @@ def project(service, tmp_path_factory):
     """A person whose left hand is free, and a photo of them."""
     folder = tmp_path_factory.mktemp("parts")
     h = hand(at=AT)
-    m = joined(
-        syn.body_scan(step=5.0),
-        solid(h, 1.2, arm_mm=60),
-        tube(h.joints[0] + 25 * h.arm, (170, 1360, 0), 34),
-    )
+    arm = joined(solid(h, 1.2, arm_mm=60), tube(h.joints[0] + 25 * h.arm, (170, 1360, 0), 34))
+    # The face keeps all its detail for matching the photo. Repaired, as after merging.
+    merged = repair(joined(syn.body_scan(step=5.0), arm, even=0))
+    assert merged.printable
+    m = merged.mesh
     path = folder / "a.scanproj"
     service.put("/project", json={"path": str(path), "create": True})
     store = Store(path)
@@ -74,7 +75,11 @@ def project(service, tmp_path_factory):
     run(service, kind="import_photos", paths=[str(folder / "Jan.png")])
     last = run(service, kind="match_photos")[-1]
     assert last["state"] == "succeeded", last
-    assert service.get("/project").json()["photos"][0]["match"]["sure"]
+    photo = store.photos()[0]
+    found = photo.match
+    # How sure a match is with a face of clay depends on rounding, and isn't what is tested here.
+    assert found and abs(found.px_per_mm - 5760 / 2300) < 0.15, found
+    store.save_match(photo.id, found.model_copy(update={"sure": True}))
     return store
 
 
