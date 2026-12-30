@@ -1,0 +1,28 @@
+appId: local.scan-corrector
+productName: 3D Scan Corrector
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+asar: true
+extraResources:
+  - from: resources/runtime
+    to: runtime
+  - from: ../../engine/models
+    to: engine/models
+mac:
+  target: [{ target: dir, arch: [arm64] }] # scripts/build_dmg.py makes the disk image
+  category: public.app-category.graphics-design
+  identity: "-" # ad-hoc: internal builds, no Apple Developer account
+  hardenedRuntime: false
+  # Python's own libraries arrive already signed. Without this the packager runs codesign on every
+  # .pyc file, which takes over ten minutes. Revisit if we ever notarise with a Developer ID.
+  signIgnore: ["/Contents/Resources/(runtime|engine)/"]
+artifactName: 3D-Scan-Corrector-${version}-${os}-${arch}.${ext}
+win:
+  target: [{ target: nsis, arch: [x64] }]
+nsis:
+  installerLanguages: [pl_PL, en_US]
+  oneClick: false
+  allowToChangeInstallationDirectory: true

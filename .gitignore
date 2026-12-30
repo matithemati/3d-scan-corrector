@@ -1,0 +1,33 @@
+# Personal scan data: never commit
+/samples-private/
+*.scanproj/
+*.stl
+*.rar
+*.zip
+*.jpg
+*.jpeg
+*.heic
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node / Electron
+node_modules/
+out/
+dist/
+release/
+*.tsbuildinfo
+
+# Build artefacts
+/build/
+/apps/desktop/resources/runtime/
+/engine/models/*.task
+/engine/models/*.tflite
+
+.DS_Store
+.env*

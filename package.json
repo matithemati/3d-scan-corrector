@@ -1,0 +1,12 @@
+{
+  "name": "scan-corrector",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev -w @scan/desktop",
+    "types": "npm run generate -w @scan/api-types",
+    "typecheck": "npm run typecheck -w @scan/desktop",
+    "test": "npm run test -w @scan/desktop",
+    "test:app": "npm run test:app -w @scan/desktop"
+  }
+}

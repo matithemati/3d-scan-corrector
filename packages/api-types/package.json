@@ -1,0 +1,12 @@
+{
+  "name": "@scan/api-types",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "types": "src/index.ts",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "generate": "uv run --project ../../engine scan-engine openapi > openapi.json && openapi-typescript openapi.json -o src/generated.ts"
+  },
+  "devDependencies": { "openapi-typescript": "^7.13.0", "typescript": "^5.9.0" }
+}

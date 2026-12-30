@@ -1,0 +1,3481 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Scan Engine",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project": {
+      "get": {
+        "summary": "Get Project",
+        "operationId": "getProject",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Open Project",
+        "operationId": "openProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project/merged/thickness": {
+      "get": {
+        "summary": "Thickness",
+        "description": "Wall thickness in mm at each vertex of the current model's view, as little-endian float32.",
+        "operationId": "getThickness",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/project/models/{model}/view": {
+      "get": {
+        "summary": "Model View",
+        "description": "Little-endian: \"SCNV\", version, vertex count, face count, float32 xyz, uint32 indices.",
+        "operationId": "getModelView",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "body",
+                "face",
+                "merged",
+                "before",
+                "rebuilt",
+                "refined",
+                "export"
+              ],
+              "type": "string",
+              "title": "Model"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project/models/{model}/colours": {
+      "get": {
+        "summary": "Model Colours",
+        "description": "Four bytes for each vertex of the view: red, green, blue, and how well the photos show it.",
+        "operationId": "getModelColours",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "body",
+                "face",
+                "merged",
+                "before",
+                "rebuilt",
+                "refined",
+                "export"
+              ],
+              "type": "string",
+              "title": "Model"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project/scans/{role}": {
+      "delete": {
+        "summary": "Remove Scan",
+        "operationId": "removeScan",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "body",
+                "face"
+              ],
+              "type": "string",
+              "title": "Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project/photos/{photo_id}/tags": {
+      "put": {
+        "summary": "Tag Photo",
+        "operationId": "tagPhoto",
+        "parameters": [
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Photo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoTags"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project/photos/{photo_id}": {
+      "delete": {
+        "summary": "Remove Photo",
+        "operationId": "removePhoto",
+        "parameters": [
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Photo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project/photos/{photo_id}/{size}": {
+      "get": {
+        "summary": "Photo Image",
+        "operationId": "getPhotoImage",
+        "parameters": [
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Photo Id"
+            }
+          },
+          {
+            "name": "size",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "view",
+                "thumb",
+                "head",
+                "body"
+              ],
+              "type": "string",
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/key": {
+      "get": {
+        "summary": "Key Status",
+        "description": "Whether a key is saved. The key itself never leaves the engine.",
+        "operationId": "getKey",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Save Key",
+        "operationId": "saveKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove Key",
+        "operationId": "removeKey",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/key/test": {
+      "post": {
+        "summary": "Test Key",
+        "description": "Asks Anthropic whether the saved key works with the model. Costs nothing.",
+        "operationId": "testKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project/refinement/estimate": {
+      "get": {
+        "summary": "Estimate",
+        "operationId": "estimateRefinement",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude-sonnet-5-6",
+                "claude-opus-5-6"
+              ],
+              "type": "string",
+              "title": "Model"
+            }
+          },
+          {
+            "name": "passes",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 5,
+              "minimum": 1,
+              "title": "Passes"
+            }
+          },
+          {
+            "name": "fallback",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Fallback"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estimate"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs": {
+      "post": {
+        "summary": "Start Job",
+        "operationId": "startJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ImportScanRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PrepareScanRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CheckScanRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MergeRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExportRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ImportPhotosRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MatchPhotosRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RefineRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AdjustRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RebuildRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PaintRequest"
+                  }
+                ],
+                "title": "Request",
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "import_scan": "#/components/schemas/ImportScanRequest",
+                    "prepare_scan": "#/components/schemas/PrepareScanRequest",
+                    "check_scan": "#/components/schemas/CheckScanRequest",
+                    "merge": "#/components/schemas/MergeRequest",
+                    "export": "#/components/schemas/ExportRequest",
+                    "import_photos": "#/components/schemas/ImportPhotosRequest",
+                    "match_photos": "#/components/schemas/MatchPhotosRequest",
+                    "refine": "#/components/schemas/RefineRequest",
+                    "adjust": "#/components/schemas/AdjustRequest",
+                    "rebuild": "#/components/schemas/RebuildRequest",
+                    "paint": "#/components/schemas/PaintRequest"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}": {
+      "get": {
+        "summary": "Get Job",
+        "operationId": "getJob",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Cancel Job",
+        "operationId": "cancelJob",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{job_id}/events": {
+      "get": {
+        "summary": "Follow Job",
+        "operationId": "followJob",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdjustRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "adjust",
+            "title": "Kind"
+          },
+          "fixes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FixSetting"
+            },
+            "type": "object",
+            "maxProperties": 400,
+            "title": "Fixes",
+            "default": {}
+          },
+          "touches": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Touch-Input"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Touches"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "AdjustRequest",
+        "description": "Changes what is applied to the merged model. Anything not mentioned stays as it is."
+      },
+      "CheckScanRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "check_scan",
+            "title": "Kind"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "body",
+              "face"
+            ],
+            "title": "Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "role"
+        ],
+        "title": "CheckScanRequest"
+      },
+      "CleanScan": {
+        "properties": {
+          "triangles": {
+            "type": "integer",
+            "title": "Triangles"
+          },
+          "vertices": {
+            "type": "integer",
+            "title": "Vertices"
+          },
+          "size": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Size"
+          },
+          "median_edge": {
+            "type": "number",
+            "title": "Median Edge"
+          },
+          "floor_found": {
+            "type": "boolean",
+            "title": "Floor Found"
+          },
+          "floor_removed": {
+            "type": "boolean",
+            "title": "Floor Removed"
+          },
+          "islands_removed": {
+            "type": "integer",
+            "title": "Islands Removed"
+          },
+          "boundary_loops": {
+            "type": "integer",
+            "title": "Boundary Loops"
+          },
+          "watertight": {
+            "type": "boolean",
+            "title": "Watertight"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "triangles",
+          "vertices",
+          "size",
+          "median_edge",
+          "floor_found",
+          "floor_removed",
+          "islands_removed",
+          "boundary_loops",
+          "watertight"
+        ],
+        "title": "CleanScan",
+        "description": "The scan after applying the settings, in millimetres."
+      },
+      "Detected": {
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/ScanSettings-Output"
+          },
+          "orientation_from": {
+            "type": "string",
+            "enum": [
+              "face",
+              "shape",
+              "assumed"
+            ],
+            "title": "Orientation From"
+          },
+          "unit_clear": {
+            "type": "boolean",
+            "title": "Unit Clear"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "settings",
+          "orientation_from",
+          "unit_clear"
+        ],
+        "title": "Detected"
+      },
+      "Diagnostics": {
+        "properties": {
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "binary",
+              "ascii"
+            ],
+            "title": "Encoding"
+          },
+          "triangles": {
+            "type": "integer",
+            "title": "Triangles"
+          },
+          "raw_vertices": {
+            "type": "integer",
+            "title": "Raw Vertices"
+          },
+          "welded_vertices": {
+            "type": "integer",
+            "title": "Welded Vertices"
+          },
+          "size": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Size"
+          },
+          "degenerate_faces": {
+            "type": "integer",
+            "title": "Degenerate Faces"
+          },
+          "duplicate_faces": {
+            "type": "integer",
+            "title": "Duplicate Faces"
+          },
+          "boundary_edges": {
+            "type": "integer",
+            "title": "Boundary Edges"
+          },
+          "boundary_loops": {
+            "type": "integer",
+            "title": "Boundary Loops"
+          },
+          "non_manifold_edges": {
+            "type": "integer",
+            "title": "Non Manifold Edges"
+          },
+          "inconsistent_edges": {
+            "type": "integer",
+            "title": "Inconsistent Edges"
+          },
+          "components": {
+            "type": "integer",
+            "title": "Components"
+          },
+          "small_components": {
+            "type": "integer",
+            "title": "Small Components"
+          },
+          "inside_out": {
+            "type": "boolean",
+            "title": "Inside Out"
+          },
+          "watertight": {
+            "type": "boolean",
+            "title": "Watertight"
+          },
+          "self_intersecting_faces": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Intersecting Faces"
+          },
+          "non_manifold_vertices": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Non Manifold Vertices"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "encoding",
+          "triangles",
+          "raw_vertices",
+          "welded_vertices",
+          "size",
+          "degenerate_faces",
+          "duplicate_faces",
+          "boundary_edges",
+          "boundary_loops",
+          "non_manifold_edges",
+          "inconsistent_edges",
+          "components",
+          "small_components",
+          "inside_out",
+          "watertight",
+          "self_intersecting_faces",
+          "non_manifold_vertices"
+        ],
+        "title": "Diagnostics",
+        "description": "Findings on the raw file, before any cleaning."
+      },
+      "Difference": {
+        "properties": {
+          "region": {
+            "type": "string",
+            "enum": [
+              "forehead",
+              "brows",
+              "eyes",
+              "nose",
+              "cheeks",
+              "mouth",
+              "jaw",
+              "chin"
+            ],
+            "title": "Region"
+          },
+          "expression": {
+            "type": "boolean",
+            "title": "Expression"
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/Measure"
+            },
+            "type": "array",
+            "title": "Measures"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "region",
+          "expression",
+          "measures"
+        ],
+        "title": "Difference"
+      },
+      "Estimate": {
+        "properties": {
+          "photos": {
+            "type": "integer",
+            "title": "Photos"
+          },
+          "usual_dollars": {
+            "type": "number",
+            "title": "Usual Dollars"
+          },
+          "most_dollars": {
+            "type": "number",
+            "title": "Most Dollars"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "photos",
+          "usual_dollars",
+          "most_dollars"
+        ],
+        "title": "Estimate"
+      },
+      "ExportRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "export",
+            "title": "Kind"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ExportSettings-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "path",
+          "settings"
+        ],
+        "title": "ExportRequest"
+      },
+      "ExportSettings-Input": {
+        "properties": {
+          "height_mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5000.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Mm"
+          },
+          "triangles": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 10000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triangles"
+          },
+          "face_detail": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Face Detail",
+            "default": 0.0
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "stl",
+              "obj",
+              "glb"
+            ],
+            "title": "Format",
+            "default": "stl"
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "binary",
+              "ascii"
+            ],
+            "title": "Encoding",
+            "default": "binary"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "mm",
+              "cm",
+              "m",
+              "in"
+            ],
+            "title": "Unit",
+            "default": "mm"
+          },
+          "up": {
+            "type": "string",
+            "enum": [
+              "y",
+              "z"
+            ],
+            "title": "Up",
+            "default": "z"
+          },
+          "textured": {
+            "type": "boolean",
+            "title": "Textured",
+            "default": false
+          },
+          "texture_px": {
+            "type": "integer",
+            "enum": [
+              2048,
+              4096,
+              8192
+            ],
+            "title": "Texture Px",
+            "default": 4096
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExportSettings"
+      },
+      "ExportSettings-Output": {
+        "properties": {
+          "height_mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5000.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Mm"
+          },
+          "triangles": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 10000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triangles"
+          },
+          "face_detail": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Face Detail",
+            "default": 0.0
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "stl",
+              "obj",
+              "glb"
+            ],
+            "title": "Format",
+            "default": "stl"
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "binary",
+              "ascii"
+            ],
+            "title": "Encoding",
+            "default": "binary"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "mm",
+              "cm",
+              "m",
+              "in"
+            ],
+            "title": "Unit",
+            "default": "mm"
+          },
+          "up": {
+            "type": "string",
+            "enum": [
+              "y",
+              "z"
+            ],
+            "title": "Up",
+            "default": "z"
+          },
+          "textured": {
+            "type": "boolean",
+            "title": "Textured",
+            "default": false
+          },
+          "texture_px": {
+            "type": "integer",
+            "enum": [
+              2048,
+              4096,
+              8192
+            ],
+            "title": "Texture Px",
+            "default": 4096
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "height_mm",
+          "triangles",
+          "face_detail",
+          "format",
+          "encoding",
+          "unit",
+          "up",
+          "textured",
+          "texture_px"
+        ],
+        "title": "ExportSettings"
+      },
+      "ExportedModel": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "merged_revision": {
+            "type": "string",
+            "title": "Merged Revision"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ExportSettings-Output"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "others": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Others",
+            "default": []
+          },
+          "file_bytes": {
+            "type": "integer",
+            "title": "File Bytes"
+          },
+          "triangles": {
+            "type": "integer",
+            "title": "Triangles"
+          },
+          "size_mm": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Size Mm"
+          },
+          "scale": {
+            "type": "number",
+            "title": "Scale"
+          },
+          "deviation_mm": {
+            "type": "number",
+            "title": "Deviation Mm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "merged_revision",
+          "settings",
+          "path",
+          "others",
+          "file_bytes",
+          "triangles",
+          "size_mm",
+          "scale",
+          "deviation_mm"
+        ],
+        "title": "ExportedModel"
+      },
+      "Fix": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "region": {
+            "type": "string",
+            "enum": [
+              "forehead",
+              "brows",
+              "eyes",
+              "nose",
+              "nose_bridge",
+              "nose_tip",
+              "nostrils",
+              "jaw",
+              "chin",
+              "spot",
+              "seam"
+            ],
+            "title": "Region"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "raise",
+              "lower",
+              "forward",
+              "back",
+              "to_persons_left",
+              "to_persons_right",
+              "apart",
+              "together",
+              "widen",
+              "narrow",
+              "lengthen",
+              "shorten",
+              "fuller",
+              "flatter",
+              "match_outline",
+              "smooth",
+              "sharpen"
+            ],
+            "title": "Change"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "both",
+              "left",
+              "right"
+            ],
+            "title": "Side"
+          },
+          "reach": {
+            "type": "string",
+            "enum": [
+              "tight",
+              "normal",
+              "wide"
+            ],
+            "title": "Reach"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "asked_mm": {
+            "type": "number",
+            "title": "Asked Mm"
+          },
+          "mm": {
+            "type": "number",
+            "title": "Mm"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "kept",
+              "too_small",
+              "contradicted",
+              "worse",
+              "not_better",
+              "unchecked",
+              "impossible",
+              "too_far"
+            ],
+            "title": "Outcome"
+          },
+          "measured": {
+            "type": "boolean",
+            "title": "Measured"
+          },
+          "user_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Mm"
+          },
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "title": "Points",
+            "default": []
+          },
+          "moves": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "title": "Moves",
+            "default": []
+          },
+          "radius": {
+            "type": "number",
+            "title": "Radius",
+            "default": 12.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "region",
+          "change",
+          "side",
+          "reach",
+          "photo",
+          "confidence",
+          "reason",
+          "asked_mm",
+          "mm",
+          "on",
+          "outcome",
+          "measured",
+          "user_mm",
+          "points",
+          "moves",
+          "radius"
+        ],
+        "title": "Fix",
+        "description": "One correction with everything needed to repeat it."
+      },
+      "FixSetting": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 4.0,
+                "minimum": 0.1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "title": "FixSetting"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "python": {
+            "type": "string",
+            "title": "Python"
+          },
+          "platform": {
+            "type": "string",
+            "title": "Platform"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "python",
+          "platform"
+        ],
+        "title": "Health"
+      },
+      "ImportPhotosRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "import_photos",
+            "title": "Kind"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Paths"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "paths"
+        ],
+        "title": "ImportPhotosRequest"
+      },
+      "ImportScanRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "import_scan",
+            "title": "Kind"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "body",
+              "face"
+            ],
+            "title": "Role"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "weld_tolerance_mm": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Weld Tolerance Mm",
+            "default": 0.01
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "role",
+          "path"
+        ],
+        "title": "ImportScanRequest"
+      },
+      "JobStatus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State"
+          },
+          "progress": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Progress",
+            "default": 0.0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": ""
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "progress",
+          "message",
+          "notes",
+          "error"
+        ],
+        "title": "JobStatus"
+      },
+      "KeyStatus": {
+        "properties": {
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "saved"
+        ],
+        "title": "KeyStatus"
+      },
+      "MatchPhotosRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "match_photos",
+            "title": "Kind"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          },
+          "lens_35mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 400.0,
+                "minimum": 8.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens 35Mm"
+          },
+          "pins": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoPin"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Pins",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "MatchPhotosRequest"
+      },
+      "Measure": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "right",
+              "up",
+              "wider",
+              "taller",
+              "outline"
+            ],
+            "title": "Kind"
+          },
+          "mm": {
+            "type": "number",
+            "title": "Mm"
+          },
+          "unsure_mm": {
+            "type": "number",
+            "title": "Unsure Mm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "mm",
+          "unsure_mm"
+        ],
+        "title": "Measure",
+        "description": "How the photo differs from the model. Right and up are as seen in the photo; a positive outline\nmeans that the person reaches further out in the photo."
+      },
+      "MergeRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "merge",
+            "title": "Kind"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/MergeSettings-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "settings"
+        ],
+        "title": "MergeRequest"
+      },
+      "MergeSettings-Input": {
+        "properties": {
+          "seam_offset_mm": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": -15.0,
+            "title": "Seam Offset Mm",
+            "default": 0.0
+          },
+          "pins": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Pin"
+                },
+                "type": "array",
+                "maxItems": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pins"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MergeSettings"
+      },
+      "MergeSettings-Output": {
+        "properties": {
+          "seam_offset_mm": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": -15.0,
+            "title": "Seam Offset Mm",
+            "default": 0.0
+          },
+          "pins": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Pin"
+                },
+                "type": "array",
+                "maxItems": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pins"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "seam_offset_mm",
+          "pins"
+        ],
+        "title": "MergeSettings"
+      },
+      "MergedModel": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "body_revision": {
+            "type": "string",
+            "title": "Body Revision"
+          },
+          "face_revision": {
+            "type": "string",
+            "title": "Face Revision"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/MergeSettings-Output"
+          },
+          "fit_mm": {
+            "type": "number",
+            "title": "Fit Mm"
+          },
+          "fit_most_mm": {
+            "type": "number",
+            "title": "Fit Most Mm"
+          },
+          "face_scale": {
+            "type": "number",
+            "title": "Face Scale"
+          },
+          "seam_step_mm": {
+            "type": "number",
+            "title": "Seam Step Mm"
+          },
+          "seam": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "title": "Seam"
+          },
+          "head": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Head"
+          },
+          "triangles": {
+            "type": "integer",
+            "title": "Triangles"
+          },
+          "size": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Size"
+          },
+          "holes_filled": {
+            "type": "integer",
+            "title": "Holes Filled"
+          },
+          "crossings_fixed": {
+            "type": "integer",
+            "title": "Crossings Fixed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "body_revision",
+          "face_revision",
+          "settings",
+          "fit_mm",
+          "fit_most_mm",
+          "face_scale",
+          "seam_step_mm",
+          "seam",
+          "head",
+          "triangles",
+          "size",
+          "holes_filled",
+          "crossings_fixed"
+        ],
+        "title": "MergedModel"
+      },
+      "OpenProjectRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "create": {
+            "type": "boolean",
+            "title": "Create",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "OpenProjectRequest"
+      },
+      "PaintRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "paint",
+            "title": "Kind"
+          },
+          "photos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 50,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photos"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "PaintRequest"
+      },
+      "Photo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "tags": {
+            "$ref": "#/components/schemas/PhotoTags"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "title": "Confirmed"
+          },
+          "face_px": {
+            "type": "integer",
+            "title": "Face Px"
+          },
+          "focal_35mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focal 35Mm"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoMatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "source_name",
+          "width",
+          "height",
+          "tags",
+          "confirmed",
+          "face_px",
+          "focal_35mm",
+          "match"
+        ],
+        "title": "Photo"
+      },
+      "PhotoCamera": {
+        "properties": {
+          "eye": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Eye"
+          },
+          "target": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Target"
+          },
+          "up": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Up"
+          },
+          "focal_px": {
+            "type": "number",
+            "title": "Focal Px"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "eye",
+          "target",
+          "up",
+          "focal_px"
+        ],
+        "title": "PhotoCamera",
+        "description": "Where the photo was taken from, in the space of the model."
+      },
+      "PhotoMatch": {
+        "properties": {
+          "merged_revision": {
+            "type": "string",
+            "title": "Merged Revision"
+          },
+          "angle": {
+            "type": "string",
+            "enum": [
+              "front",
+              "left_three_quarter",
+              "right_three_quarter",
+              "left_profile",
+              "right_profile",
+              "back"
+            ],
+            "title": "Angle"
+          },
+          "lens_35mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens 35Mm"
+          },
+          "pins": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoPin"
+            },
+            "type": "array",
+            "title": "Pins"
+          },
+          "head": {
+            "$ref": "#/components/schemas/PhotoCamera"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoCamera"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "head_box": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Head Box"
+          },
+          "landmark_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark Mm"
+          },
+          "outline_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outline Mm"
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure"
+          },
+          "px_per_mm": {
+            "type": "number",
+            "title": "Px Per Mm"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/Difference"
+            },
+            "type": "array",
+            "title": "Differences"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "merged_revision",
+          "angle",
+          "lens_35mm",
+          "pins",
+          "head",
+          "body",
+          "head_box",
+          "landmark_mm",
+          "outline_mm",
+          "sure",
+          "px_per_mm",
+          "differences"
+        ],
+        "title": "PhotoMatch"
+      },
+      "PhotoPin": {
+        "properties": {
+          "model": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Model"
+          },
+          "photo": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Photo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model",
+          "photo"
+        ],
+        "title": "PhotoPin",
+        "description": "The same spot on the model (millimetres) and in the photo (pixels)."
+      },
+      "PhotoTags": {
+        "properties": {
+          "angle": {
+            "type": "string",
+            "enum": [
+              "front",
+              "left_three_quarter",
+              "right_three_quarter",
+              "left_profile",
+              "right_profile",
+              "back"
+            ],
+            "title": "Angle"
+          },
+          "framing": {
+            "type": "string",
+            "enum": [
+              "close_up",
+              "upper_body",
+              "full_body"
+            ],
+            "title": "Framing"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "angle",
+          "framing"
+        ],
+        "title": "PhotoTags"
+      },
+      "Pin": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "eye_right",
+              "eye_left",
+              "nose",
+              "chin",
+              "mouth_right",
+              "mouth_left"
+            ],
+            "title": "Name"
+          },
+          "face": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Face"
+          },
+          "body": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Body"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "face",
+          "body"
+        ],
+        "title": "Pin",
+        "description": "The same spot on both cleaned scans, in millimetres."
+      },
+      "PrepareScanRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "prepare_scan",
+            "title": "Kind"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "body",
+              "face"
+            ],
+            "title": "Role"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ScanSettings-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "role",
+          "settings"
+        ],
+        "title": "PrepareScanRequest"
+      },
+      "Project": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "face": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merged": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MergedModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rebuilt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rebuilt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refined": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refinement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "texture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Texture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exported": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportedModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "type": "array",
+            "title": "Photos",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "path",
+          "body",
+          "face",
+          "merged",
+          "rebuilt",
+          "refined",
+          "texture",
+          "exported",
+          "photos"
+        ],
+        "title": "Project"
+      },
+      "RebuildRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "rebuild",
+            "title": "Kind"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RebuildSettings-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "settings"
+        ],
+        "title": "RebuildRequest",
+        "description": "Makes hair and shoes from the photos. With both switched off, they are as scanned again."
+      },
+      "RebuildSettings-Input": {
+        "properties": {
+          "hair": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Hair",
+            "default": 1.0
+          },
+          "shoes": {
+            "type": "boolean",
+            "title": "Shoes",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RebuildSettings"
+      },
+      "RebuildSettings-Output": {
+        "properties": {
+          "hair": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Hair",
+            "default": 1.0
+          },
+          "shoes": {
+            "type": "boolean",
+            "title": "Shoes",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "hair",
+          "shoes"
+        ],
+        "title": "RebuildSettings"
+      },
+      "Rebuilt": {
+        "properties": {
+          "merged_revision": {
+            "type": "string",
+            "title": "Merged Revision"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RebuildSettings-Output"
+          },
+          "photos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Photos"
+          },
+          "hair_seen": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hair Seen"
+          },
+          "triangles": {
+            "type": "integer",
+            "title": "Triangles"
+          },
+          "size": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Size"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "merged_revision",
+          "revision",
+          "settings",
+          "photos",
+          "hair_seen",
+          "triangles",
+          "size"
+        ],
+        "title": "Rebuilt",
+        "description": "The merged model with hair and shoes made from the photos. Corrections are applied on top of it."
+      },
+      "RefinePass": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/RegionScore"
+            },
+            "type": "array",
+            "title": "Scores"
+          },
+          "fixes": {
+            "items": {
+              "$ref": "#/components/schemas/Fix"
+            },
+            "type": "array",
+            "title": "Fixes"
+          },
+          "error_before": {
+            "type": "number",
+            "title": "Error Before"
+          },
+          "error_after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error After"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "before",
+                  "after",
+                  "same"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "verdict_reason": {
+            "type": "string",
+            "title": "Verdict Reason"
+          },
+          "dollars": {
+            "type": "number",
+            "title": "Dollars"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "number",
+          "model",
+          "scores",
+          "fixes",
+          "error_before",
+          "error_after",
+          "verdict",
+          "verdict_reason",
+          "dollars"
+        ],
+        "title": "RefinePass"
+      },
+      "RefineRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "refine",
+            "title": "Kind"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "claude-sonnet-5-6",
+              "claude-opus-5-6"
+            ],
+            "title": "Model"
+          },
+          "passes": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Passes"
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback"
+          },
+          "most_dollars": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Most Dollars"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "pl",
+              "en"
+            ],
+            "title": "Language",
+            "default": "en"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "model",
+          "passes",
+          "fallback",
+          "most_dollars"
+        ],
+        "title": "RefineRequest"
+      },
+      "Refinement": {
+        "properties": {
+          "merged_revision": {
+            "type": "string",
+            "title": "Merged Revision"
+          },
+          "base_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Revision"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "passes": {
+            "items": {
+              "$ref": "#/components/schemas/RefinePass"
+            },
+            "type": "array",
+            "title": "Passes"
+          },
+          "stopped": {
+            "type": "string",
+            "title": "Stopped"
+          },
+          "dollars": {
+            "type": "number",
+            "title": "Dollars"
+          },
+          "touches": {
+            "items": {
+              "$ref": "#/components/schemas/Touch-Output"
+            },
+            "type": "array",
+            "title": "Touches",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "merged_revision",
+          "base_revision",
+          "revision",
+          "passes",
+          "stopped",
+          "dollars",
+          "touches"
+        ],
+        "title": "Refinement"
+      },
+      "RegionScore": {
+        "properties": {
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "region",
+          "score",
+          "note"
+        ],
+        "title": "RegionScore"
+      },
+      "SaveKeyRequest": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "SaveKeyRequest"
+      },
+      "Scan": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "body",
+              "face"
+            ],
+            "title": "Role"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ScanSettings-Output"
+          },
+          "detected": {
+            "$ref": "#/components/schemas/Detected"
+          },
+          "diagnostics": {
+            "$ref": "#/components/schemas/Diagnostics"
+          },
+          "clean": {
+            "$ref": "#/components/schemas/CleanScan"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "revision",
+          "source_name",
+          "settings",
+          "detected",
+          "diagnostics",
+          "clean"
+        ],
+        "title": "Scan"
+      },
+      "ScanSettings-Input": {
+        "properties": {
+          "up": {
+            "type": "string",
+            "enum": [
+              "+x",
+              "-x",
+              "+y",
+              "-y",
+              "+z",
+              "-z"
+            ],
+            "title": "Up"
+          },
+          "facing": {
+            "type": "string",
+            "enum": [
+              "+x",
+              "-x",
+              "+y",
+              "-y",
+              "+z",
+              "-z"
+            ],
+            "title": "Facing"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "mm",
+              "cm",
+              "m",
+              "in"
+            ],
+            "title": "Unit"
+          },
+          "correction": {
+            "type": "number",
+            "exclusiveMaximum": 1000.0,
+            "exclusiveMinimum": 0.001,
+            "title": "Correction",
+            "default": 1.0
+          },
+          "remove_floor": {
+            "type": "boolean",
+            "title": "Remove Floor",
+            "default": true
+          },
+          "remove_islands": {
+            "type": "boolean",
+            "title": "Remove Islands",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "up",
+          "facing",
+          "unit"
+        ],
+        "title": "ScanSettings",
+        "description": "How the raw file is turned into a clean scan. Detected on import, then up to the user."
+      },
+      "ScanSettings-Output": {
+        "properties": {
+          "up": {
+            "type": "string",
+            "enum": [
+              "+x",
+              "-x",
+              "+y",
+              "-y",
+              "+z",
+              "-z"
+            ],
+            "title": "Up"
+          },
+          "facing": {
+            "type": "string",
+            "enum": [
+              "+x",
+              "-x",
+              "+y",
+              "-y",
+              "+z",
+              "-z"
+            ],
+            "title": "Facing"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "mm",
+              "cm",
+              "m",
+              "in"
+            ],
+            "title": "Unit"
+          },
+          "correction": {
+            "type": "number",
+            "exclusiveMaximum": 1000.0,
+            "exclusiveMinimum": 0.001,
+            "title": "Correction",
+            "default": 1.0
+          },
+          "remove_floor": {
+            "type": "boolean",
+            "title": "Remove Floor",
+            "default": true
+          },
+          "remove_islands": {
+            "type": "boolean",
+            "title": "Remove Islands",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "up",
+          "facing",
+          "unit",
+          "correction",
+          "remove_floor",
+          "remove_islands"
+        ],
+        "title": "ScanSettings",
+        "description": "How the raw file is turned into a clean scan. Detected on import, then up to the user."
+      },
+      "TestKeyRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "enum": [
+              "claude-sonnet-5-6",
+              "claude-opus-5-6"
+            ],
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model"
+        ],
+        "title": "TestKeyRequest"
+      },
+      "Texture": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "model_revision": {
+            "type": "string",
+            "title": "Model Revision"
+          },
+          "photos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Photos"
+          },
+          "filled": {
+            "type": "number",
+            "title": "Filled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "model_revision",
+          "photos",
+          "filled"
+        ],
+        "title": "Texture",
+        "description": "The colours of the photos on the model."
+      },
+      "Touch-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,40}$",
+            "title": "Id"
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "smooth",
+              "raise",
+              "lower",
+              "move"
+            ],
+            "title": "Tool"
+          },
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "maxItems": 400,
+            "minItems": 1,
+            "title": "Points"
+          },
+          "ways": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "maxItems": 400,
+            "title": "Ways",
+            "default": []
+          },
+          "radius": {
+            "type": "number",
+            "maximum": 40.0,
+            "minimum": 2.0,
+            "title": "Radius"
+          },
+          "amount": {
+            "type": "number",
+            "maximum": 12.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amount"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "tool",
+          "points",
+          "radius",
+          "amount"
+        ],
+        "title": "Touch",
+        "description": "A change the user made by hand, with everything needed to repeat it. Applied after all corrections."
+      },
+      "Touch-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,40}$",
+            "title": "Id"
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "smooth",
+              "raise",
+              "lower",
+              "move"
+            ],
+            "title": "Tool"
+          },
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "maxItems": 400,
+            "minItems": 1,
+            "title": "Points"
+          },
+          "ways": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "maxItems": 400,
+            "title": "Ways",
+            "default": []
+          },
+          "radius": {
+            "type": "number",
+            "maximum": 40.0,
+            "minimum": 2.0,
+            "title": "Radius"
+          },
+          "amount": {
+            "type": "number",
+            "maximum": 12.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amount"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "tool",
+          "points",
+          "ways",
+          "radius",
+          "amount",
+          "on"
+        ],
+        "title": "Touch",
+        "description": "A change the user made by hand, with everything needed to repeat it. Applied after all corrections."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>3D Scan Corrector – instrukcja obsługi</title>
+<style>
+@page { size: A4; margin: 18mm 18mm 20mm }
+* { box-sizing: border-box }
+body { font: 10.5pt/1.5 "Helvetica Neue", "Segoe UI", Arial, sans-serif; color: #22262b; margin: 0 }
+h1 { font-size: 30pt; line-height: 1.15; margin: 0 0 4mm; letter-spacing: -.5pt }
+h2 { font-size: 17pt; line-height: 1.25; margin: 0 0 3mm; color: #7a4a2c; break-after: avoid }
+h3 { font-size: 11.5pt; margin: 5mm 0 1mm; break-after: avoid }
+p { margin: 0 0 2.5mm } ul, ol { margin: 0 0 3mm; padding-left: 5.5mm } li { margin-bottom: 1.2mm }
+section { break-before: page }
+section.flow { break-before: auto; margin-top: 9mm }
+figure { margin: 3mm 0 4mm; break-inside: avoid }
+figure img { width: 100%; display: block; border-radius: 2mm }
+figcaption { font-size: 8.5pt; color: #6a7078; margin-top: 1.2mm }
+b.ui { font-weight: 600; background: #f3e9e1; border-radius: 1mm; padding: 0 1.2mm; white-space: nowrap }
+.note { background: #f5f6f7; border-radius: 2mm; padding: 3mm 4mm; margin: 3mm 0; break-inside: avoid }
+.note p:last-child, .note ul:last-child { margin-bottom: 0 }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.5pt }
+tr { break-inside: avoid } th, td { text-align: left; vertical-align: top; padding: 1.8mm 2mm; border-bottom: .2mm solid #d9dcdf } th { font-weight: 600 }
+td:first-child { width: 36% }
+.cover { padding-top: 32mm } .cover img { width: 34mm; margin: 0 0 8mm -3mm } .lead { font-size: 13pt; line-height: 1.45; color: #4a5058; max-width: 140mm }
+.toc { margin-top: 14mm; columns: 2; column-gap: 10mm; padding: 0; list-style: none } .toc a { color: inherit; text-decoration: none } .toc li { margin-bottom: 2mm }
+</style></head><body>
+
+<div class="cover">
+<img src="obrazy/ikona.png" alt="">
+<h1>3D Scan Corrector</h1>
+<p class="lead">Instrukcja obsługi. Jak z dwóch skanów i kilku zdjęć zrobić czysty, zamknięty model osoby, gotowy do druku 3D.</p>
+<ol class="toc">
+<li><a href="#start">1. Zanim zaczniesz</a></li><li><a href="#instalacja">2. Instalacja</a></li><li><a href="#skany">3. Projekt i skany</a></li><li><a href="#polaczenie">4. Łączenie skanów</a></li><li><a href="#zdjecia">5. Zdjęcia</a></li><li><a href="#wlosy">6. Włosy i buty</a></li><li><a href="#claude">7. Poprawki z Claude’em</a></li><li><a href="#retusz">8. Retusz ręczny</a></li><li><a href="#kolory">9. Kolory ze zdjęć</a></li><li><a href="#eksport">10. Eksport</a></li><li><a href="#widok">11. Sterowanie widokiem</a></li><li><a href="#problemy">12. Gdy coś nie działa</a></li></ol>
+</div>
+
+<section id="start"><h2>1. Zanim zaczniesz</h2>
+<h3>Przygotuj pliki</h3>
+<ul><li><b>Skan ciała</b> w formacie STL: cała sylwetka.</li>
+<li><b>Skan twarzy</b> w formacie STL: dokładniejszy skan głowy tej samej osoby.</li>
+<li><b>Zdjęcia</b> tej osoby: JPG, PNG, HEIC lub WebP.</li></ul>
+<h3>Jakie zdjęcia pomagają najbardziej</h3>
+<ul><li>Zrób zdjęcia z przodu, z obu boków i 3/4 z obu stron. Dodaj zdjęcie z tyłu, jeśli chcesz mieć prawdziwe kolory pleców i włosów.</li>
+<li>Dodaj ostre zbliżenia głowy, a także butów, jeśli mają być odtworzone.</li>
+<li>Osoba powinna mieć taką samą fryzurę, ubranie i buty jak na skanie, i podobny wyraz twarzy.</li>
+<li>Wyślij oryginalne pliki. Komunikatory zmniejszają zdjęcia i usuwają informacje o obiektywie.</li></ul>
+<h3>Kolejność pracy</h3>
+<table><tr><th>Krok</th><th>Co daje</th></tr>
+<tr><td>Skany</td><td>Model stoi prosto, bez podłogi i luźnych fragmentów</td></tr>
+<tr><td>Połączenie</td><td>Dokładna twarz na modelu ciała, jedna zamknięta powierzchnia</td></tr>
+<tr><td>Zdjęcia</td><td>Potrzebne do wszystkich następnych kroków</td></tr>
+<tr><td>Włosy i buty (opcjonalnie)</td><td>Pasma włosów i buty odtworzone ze zdjęć</td></tr>
+<tr><td>Poprawki (opcjonalnie)</td><td>Proporcje twarzy bliższe zdjęciom</td></tr>
+<tr><td>Kolory (opcjonalnie)</td><td>Kolory ze zdjęć na modelu</td></tr>
+<tr><td>Eksport</td><td>Plik do druku lub do innego programu 3D</td></tr></table>
+<p>Do samego druku wystarczą skany, połączenie i eksport.</p>
+<div class="note"><p><b>Co opuszcza komputer?</b> Tylko krok „Popraw z Claude’em” wysyła dane: głowę i ramiona ze zdjęć, bez tła, oraz obrazy modelu, do firmy Anthropic. Wszystko inne dzieje się na Twoim komputerze.</p></div>
+</section>
+
+<section id="instalacja"><h2>2. Instalacja</h2>
+<p>Zalecane jest co najmniej 16 GB pamięci i kilka GB wolnego miejsca. Duży skan potrafi zająć do 8 GB pamięci. Aplikacja zawiera wszystko, czego potrzebuje.</p>
+<h3>Windows (64-bitowy, procesor Intel lub AMD)</h3>
+<ol><li>Uruchom plik <b>3D-Scan-Corrector-0.8.0-win-x64.exe</b>.</li>
+<li>Instalator nie ma płatnego podpisu, więc Windows może pokazać niebieskie okno. Jeśli plik pochodzi z Twojego repozytorium, kliknij „Więcej informacji”, a potem „Uruchom mimo to”.</li>
+<li>Przejdź przez instalator i otwórz aplikację z menu Start.</li></ol>
+<h3>Mac (Apple Silicon: M1 lub nowszy)</h3>
+<ol><li>Otwórz plik <b>3D-Scan-Corrector-0.8.0-mac-arm64.dmg</b> i przeciągnij aplikację do folderu Applications.</li>
+<li>Otwórz aplikację. Jeśli macOS ją zablokuje, wejdź w Ustawienia systemowe, dział Prywatność i ochrona, i kliknij „Otwórz mimo to”.</li></ol>
+<p>Pierwsze uruchomienie może potrwać do minuty. Aplikacja jest gotowa, gdy w prawym górnym rogu pojawi się „Silnik 3D gotowy”.</p>
+<figure><img src="obrazy/01-start.png" alt=""><figcaption>Ekran po uruchomieniu. Język (polski lub angielski) zmienisz w Ustawieniach.</figcaption></figure>
+</section>
+
+<section id="skany"><h2>3. Projekt i skany</h2>
+<ol><li>Kliknij <b class="ui">Nowy projekt</b> i wybierz nazwę oraz miejsce. Projekt to folder z końcówką <b>.scanproj</b>. Zapisuje się sam, a oryginalne pliki nigdy nie są zmieniane.</li>
+<li>W części „Skan ciała” kliknij <b class="ui">Wybierz plik STL</b>. Potem tak samo dodaj skan twarzy.</li>
+<li>Sprawdź każdy skan w widoku z przodu: osoba ma stać prosto, twarzą do Ciebie. Jeśli tak nie jest, użyj przycisków w części „Kierunek”.</li>
+<li>Sprawdź wysokość. Jeśli jest nierealna, zmień „Jednostkę w pliku” albo wpisz prawdziwy wzrost i kliknij <b class="ui">Przeskaluj</b>.</li>
+<li>Jeśli zmieniasz kierunek, jednostkę lub czyszczenie, kliknij <b class="ui">Zastosuj zmiany</b>.</li></ol>
+<figure><img src="obrazy/02-skan.png" alt=""><figcaption>Po lewej kroki pracy, w środku widok 3D, po prawej ustawienia skanu.</figcaption></figure>
+<p>Podłoga pod stopami i luźne fragmenty są usuwane automatycznie. Można to wyłączyć w części „Czyszczenie”.</p>
+</section>
+
+<section id="polaczenie"><h2>4. Łączenie skanów</h2>
+<ol><li>Kliknij <b class="ui">Połącz skany</b>. Przy dużych skanach trwa to kilka minut.</li>
+<li>Zaznacz „Pokaż miejsce połączenia skanów”. Niebieska część pochodzi ze skanu twarzy, a czerwona linia to miejsce połączenia.</li>
+<li>Obejrzyj brzeg twarzy z kilku stron. Przejście powinno być gładkie.</li></ol>
+<figure><img src="obrazy/03-polaczenie.png" alt=""><figcaption>Miejsce połączenia. Suwakiem „Obszar wzięty ze skanu twarzy” zmienisz jego wielkość.</figcaption></figure>
+<p><b>Jeśli twarz jest przekrzywiona lub przesunięta,</b> kliknij <b class="ui">Umieść pinezki ręcznie</b> i wskaż te same miejsca na obu skanach. Strony lewa i prawa są liczone od strony skanowanej osoby.</p>
+<div class="note"><p>Ponowne połączenie skanów usuwa poprawki, zmiany ręczne oraz nowe włosy i buty. Dlatego połącz skany, zanim zaczniesz poprawiać.</p></div>
+</section>
+
+<section id="zdjecia"><h2>5. Zdjęcia</h2>
+<ol><li>Kliknij <b class="ui">Dodaj zdjęcia</b> i wybierz pliki.</li>
+<li>Przy każdym zdjęciu sprawdź ujęcie i kadr. Błędne ujęcie, np. lewy profil zamiast prawego, uniemożliwia dopasowanie.</li>
+<li>Kliknij <b class="ui">Dopasuj zdjęcia</b>. Aplikacja ustala, skąd zrobiono każde z nich.</li>
+<li>Kliknij miniaturę, aby zobaczyć model nałożony na zdjęcie.</li></ol>
+<figure><img src="obrazy/04-zdjecie.png" alt=""><figcaption>Zielony kontur to osoba na zdjęciu, czerwony to model. Przy twarzy powinny się prawie pokrywać.</figcaption></figure>
+<table><tr><th>Napis przy zdjęciu</th><th>Co zrobić</th></tr>
+<tr><td>Dopasowane</td><td>Nic, zdjęcie jest gotowe do użycia.</td></tr>
+<tr><td>Sprawdź dopasowanie</td><td>Obejrzyj zdjęcie. Jeśli model nie pokrywa się z osobą, popraw ujęcie lub kliknij „Umieść pinezki ręcznie”.</td></tr>
+<tr><td>Dopasowanie nieaktualne</td><td>Kliknij „Dopasuj zdjęcia” jeszcze raz.</td></tr></table>
+<p>Ręce i ubranie rzadko pokrywają się dokładnie, bo na zdjęciu stoi się inaczej niż podczas skanowania.</p>
+</section>
+
+<section id="wlosy"><h2>6. Włosy i buty</h2>
+<p>Skanery zamazują włosy i buty. Ten krok odczytuje ich szczegóły ze zdjęć i kształtuje je na modelu. Nic nie kosztuje i niczego nie wysyła.</p>
+<ol><li>Kliknij <b class="ui">Popraw włosy i buty</b>.</li>
+<li>Wybierz, jak wyraźne mają być pasma. Do miniatur służą „Głębokie pasma”, bo małe wydruki gubią drobne linie.</li>
+<li>Zaznacz „Zrób buty na nowo”, jeśli buty też mają być odtworzone.</li>
+<li>Kliknij <b class="ui">Zastosuj</b> i poczekaj około dwóch minut.</li>
+<li>Kliknij <b class="ui">Porównaj: model ze skanu</b>, aby zobaczyć różnicę.</li></ol>
+<figure><img src="obrazy/05-wlosy-buty.png" alt=""><figcaption>Ustawienia włosów i butów.</figcaption></figure>
+<ul><li><b>Cofnięcie:</b> wybierz włosy „Jak w skanie”, odznacz buty i kliknij <b class="ui">Wróć do skanu</b>.</li>
+<li><b>Wcześniejsze poprawki zostają</b> i są nakładane na nowy kształt.</li>
+<li><b>Czego nie widać na zdjęciach, jest częściowo zgadywane:</b> pasma przedłuża się z otoczenia, a but uzupełnia według drugiego buta albo typowego buta.</li>
+<li>Buty muszą stać na skanie osobno. Sandały, szpilki i wysokie buty nie były sprawdzane.</li></ul>
+</section>
+
+<section id="claude"><h2>7. Poprawki z Claude’em</h2>
+<p>Claude wskazuje, które części twarzy wyglądają na zdjęciach inaczej. Komputer mierzy, o ile, i zachowuje tylko to, co poprawia zgodność modelu ze zdjęciami. Mimika zostaje taka jak na skanie.</p>
+<h3>Klucz API</h3>
+<ol><li>Klucz utworzysz w Claude Console, w sekcji API keys. Płacisz bezpośrednio firmie Anthropic, za wykorzystanie.</li>
+<li>W aplikacji otwórz <b class="ui">Ustawienia</b>, wklej klucz i kliknij <b class="ui">Zapisz i sprawdź</b>. Klucz trafia do pęku kluczy macOS lub Menedżera poświadczeń Windows. Nie wpisuj go nigdzie indziej.</li></ol>
+<figure><img src="obrazy/06-ustawienia.png" alt="" style="width:60%"><figcaption>Ustawienia: język, klucz i model.</figcaption></figure>
+<h3>Poprawianie</h3>
+<ol><li>Kliknij <b class="ui">Popraw z Claude’em</b>. Zobaczysz zwykły koszt i limit, którego aplikacja nigdy nie przekroczy.</li>
+<li>Kliknij <b class="ui">Rozpocznij</b>.</li>
+<li>Każdą poprawkę możesz wyłączyć albo zmienić jej siłę. Możesz też wrócić do stanu sprzed danego przebiegu.</li></ol>
+<figure><img src="obrazy/07-claude.png" alt="" style="width:60%"><figcaption>Koszt jest podany, zanim cokolwiek zostanie wysłane. Kwoty zależą od liczby zdjęć.</figcaption></figure>
+</section>
+
+<section id="retusz"><h2>8. Retusz ręczny</h2>
+<p>Kliknij <b class="ui">Retusz ręczny</b> i wybierz narzędzie:</p>
+<table><tr><th>Narzędzie</th><th>Jak działa</th></tr>
+<tr><td>Pinezka</td><td>Naciśnij miejsce i przeciągnij je tam, gdzie powinno być.</td></tr>
+<tr><td>Unieś</td><td>Zamaluj miejsca, które powinny bardziej wystawać.</td></tr>
+<tr><td>Obniż</td><td>Zamaluj miejsca, które za bardzo wystają.</td></tr>
+<tr><td>Wygładź</td><td>Zamaluj nierówności i szum skanera.</td></tr></table>
+<figure><img src="obrazy/08-retusz.png" alt=""><figcaption>Rozmiar pędzla i siłę ustawisz suwakami.</figcaption></figure>
+<p>Zmiany są najpierw tylko podglądem. Wejdą do modelu dopiero, gdy klikniesz <b class="ui">Zastosuj w modelu</b>. Później każdą z nich można wyłączyć lub usunąć na liście „Zmiany ręczne”. Aby obrócić widok, przeciągnij mysz obok modelu.</p>
+</section>
+
+<section id="kolory"><h2>9. Kolory ze zdjęć</h2>
+<ol><li>Kliknij <b class="ui">Pokoloruj model</b>, zostaw zaznaczone dobre zdjęcia i kliknij <b class="ui">Utwórz kolory</b>.</li>
+<li>Zaznacz „Zaznacz uzupełnione miejsca”, aby zobaczyć na fioletowo to, czego nie ma na żadnym zdjęciu. Te miejsca przejmują kolory z otoczenia.</li></ol>
+<figure><img src="obrazy/09-kolory.png" alt=""><figcaption>Przykład z jednym zdjęciem. Im więcej stron widać, tym mniej trzeba uzupełniać.</figcaption></figure>
+<p>Kształt się nie zmienia. Gdy później zmienisz model, utwórz kolory ponownie. Jeśli model ma być tylko wydrukowany w jednym kolorze, możesz pominąć ten krok.</p>
+</section>
+
+<section id="eksport"><h2>10. Eksport</h2>
+<ol><li>Kliknij <b class="ui">Eksportuj</b> w części „Połączony model”.</li>
+<li>Wybierz wysokość postaci: naturalną albo miniaturę.</li>
+<li>Wybierz format i kliknij przycisk zapisu.</li></ol>
+<table><tr><th>Format</th><th>Kiedy</th></tr>
+<tr><td>STL</td><td>Druk 3D. Ustawienia domyślne pasują do slicerów.</td></tr>
+<tr><td>OBJ</td><td>Większość programów 3D, także z kolorami. Trzymaj razem wszystkie zapisane pliki.</td></tr>
+<tr><td>GLB</td><td>Jeden plik z kształtem i kolorami.</td></tr></table>
+<figure><img src="obrazy/10-eksport.png" alt=""><figcaption>Eksport do druku.</figcaption></figure>
+<h3>Miniatury</h3>
+<ul><li>Wpisz najcieńszą ściankę, jaką wydrukuje drukarka, i zaznacz „Pokaż miejsca, które byłyby za cienkie”. Zobaczysz je na czerwono.</li>
+<li>„Podkreśl rysy twarzy” pogłębia linie twarzy, które na małym wydruku by zniknęły.</li>
+<li>Mniejsza liczba trójkątów daje mniejszy plik. Po eksporcie aplikacja pokazuje, o ile przesunęła się powierzchnia.</li></ul>
+</section>
+
+<section id="widok"><h2>11. Sterowanie widokiem</h2>
+<table><tr><th>Co chcesz zrobić</th><th>Jak</th></tr>
+<tr><td>Obrócić</td><td>Przeciągnij myszą</td></tr><tr><td>Przybliżyć</td><td>Przewiń</td></tr><tr><td>Przesunąć</td><td>Przeciągnij prawym przyciskiem</td></tr>
+<tr><td>Zobaczyć konkretną stronę</td><td>Przyciski „Przód”, „Lewy bok”, „Tył”, „Prawy bok”</td></tr>
+<tr><td>Zobaczyć głowę lub całość</td><td>„Przybliż głowę” i „Cały skan”</td></tr>
+<tr><td>Porównać przed i po</td><td>Przycisk „Porównaj”, potem przesuń pionową linię</td></tr>
+<tr><td>Zobaczyć nierówności</td><td>Lista wyglądu powierzchni: „Krzywizna” lub „Kierunek powierzchni”</td></tr></table>
+</section>
+
+<section id="problemy" class="flow"><h2>12. Gdy coś nie działa</h2>
+<table><tr><th>Objaw</th><th>Rozwiązanie</th></tr>
+<tr><td>Silnik 3D się nie uruchomił</td><td>Zamknij aplikację i otwórz ją ponownie. Pierwszy start po instalacji bywa wolny, bo system sprawdza pliki.</td></tr>
+<tr><td>Silnik 3D przestał działać</td><td>Najczęściej brakuje pamięci. Zamknij inne programy i uruchom aplikację ponownie. Projekt jest zapisany.</td></tr>
+<tr><td>Osoba leży lub stoi tyłem</td><td>Użyj przycisków w części „Kierunek” i kliknij „Zastosuj zmiany”.</td></tr>
+<tr><td>Zdjęcie się nie dopasowuje</td><td>Sprawdź ujęcie. Jeśli jest dobre, umieść co najmniej 4 pinezki: na uchu, czubku nosa, brodzie i w kąciku oka.</td></tr>
+<tr><td>Nie można odtworzyć butów</td><td>Oba buty muszą być widoczne na zdjęciu i stać osobno na skanie. Same włosy nadal można poprawić.</td></tr>
+<tr><td>Klucz API nie działa</td><td>Sprawdź w Claude Console, czy klucz jest aktywny i czy na koncie są środki.</td></tr></table>
+<p>Dziennik błędów silnika, przydatny przy szukaniu przyczyny:</p>
+<ul><li>Windows: <b>%APPDATA%\3D Scan Corrector\logs\engine.log</b></li><li>Mac: <b>~/Library/Logs/3D Scan Corrector/engine.log</b></li></ul>
+</section>
+</body></html>

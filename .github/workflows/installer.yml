@@ -1,0 +1,49 @@
+# Builds the Windows installer, installs it, tests what was installed, and adds it to the release.
+# Start it by pushing a tag such as v0.8.0, or by hand (then the installer is not published).
+name: installer
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: uv run --no-project scripts/fetch_models.py
+      - run: uv sync --project engine --locked
+      - run: npm ci
+      - run: uv run --no-project scripts/build_runtime.py
+      - name: Build the installer
+        working-directory: apps/desktop
+        run: npx electron-vite build && npx electron-builder --win --publish never
+      - name: Install it
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem apps/desktop/release/*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S", "/D=C:\Scan Corrector" -Wait
+          if (-not (Test-Path "C:\Scan Corrector\3D Scan Corrector.exe")) { throw "Nothing was installed" }
+      - name: The installed engine works on its own
+        run: |
+          app="/c/Scan Corrector/resources"
+          mv engine/.venv engine/.venv-away
+          SCAN_ENGINE_MODELS="C:/Scan Corrector/resources/engine/models" "$app/runtime/python.exe" -I -B -m scan_engine selftest
+          mv engine/.venv-away engine/.venv
+      - name: The installed app works
+        working-directory: apps/desktop
+        env: { SCAN_APP: 'C:\Scan Corrector\3D Scan Corrector.exe' }
+        run: npx vitest run tests --reporter=verbose --testTimeout 120000 --hookTimeout 120000
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --title "3D Scan Corrector $GITHUB_REF_NAME" --notes "Instalatory i instrukcja obsługi. Installers and manual." --verify-tag
+          gh release upload "$GITHUB_REF_NAME" apps/desktop/release/*.exe docs/*.pdf --clobber

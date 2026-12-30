@@ -1,0 +1,41 @@
+{
+  "name": "@scan/desktop",
+  "productName": "3D Scan Corrector",
+  "version": "0.8.0",
+  "private": true,
+  "description": "Cleans, merges and refines 3D body and face scans",
+  "author": "Mateusz Furtak",
+  "type": "module",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run src",
+    "test:app": "electron-vite build && vitest run tests --testTimeout 60000 --hookTimeout 60000"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.8.3",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@scan/api-types": "*",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
