@@ -1,8 +1,9 @@
 # Builds the Windows installer, installs it, tests what was installed, and adds it to the release.
-# Start it by pushing a tag such as v0.8.0, or by hand (then the installer is not published).
+# Start it by pushing a tag such as v0.8.0. Pushing to the branch "installer", or starting it by hand, does the
+# same without publishing anything.
 name: installer
 on:
-  push: { tags: ["v*"] }
+  push: { tags: ["v*"], branches: [installer] }
   workflow_dispatch:
 
 permissions:
