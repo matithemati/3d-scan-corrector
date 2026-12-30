@@ -64,6 +64,7 @@ LEAST_MM = 0.3  # smaller changes can't be seen
 HINT_MM = {"high": 1.0, "medium": 1.5, "low": 2.5}  # how far off Claude's amounts may be
 USUAL_MM = 1.5  # the scan is rarely further off than this
 WORSE = 1.0  # the errors may not grow by more than this
+SIDE_EFFECT = 2.0  # except next to a correction that gains at least five times as much
 MOST_PHOTOS = 5  # four pictures each, and 20 are the limit
 PICTURE_PX = 784  # longest side; a multiple of 28, which is what counts for the price
 USUAL_PLAN, USUAL_COMPARE = 5000, 1800  # tokens in a typical answer
@@ -461,6 +462,20 @@ def _moves(head: Head, fixes: list[Fix]) -> set[str]:
     return {region for region, numbers in REGIONS.items() if shift[numbers].max() > 0.1}
 
 
+def _spoiled(grown: dict[str, float], fixes: list[Fix]) -> str | None:
+    """The region that these changes make worse than is acceptable, if there is one. A wider jaw also moves
+    the detector's points on the chin a little, which is no reason to give up a jaw that fits far better."""
+    if not grown:
+        return None
+    gain = -sum(g for g in grown.values() if g < 0)
+    aside = max(WORSE, min(SIDE_EFFECT, gain / 5))
+    aimed = {WHOLE.get(f.region, f.region) for f in fixes}
+    over = {region: g - (WORSE if region in aimed else aside) for region, g in grown.items()}
+    if max(over.values()) <= 0 and sum(grown.values()) <= WORSE:
+        return None
+    return max(over, key=lambda region: over[region])
+
+
 def _settle(
     head: Head, photos: list[Seen], start: State, earlier: list[Fix], fixes: list[Fix]
 ) -> tuple[State, float] | None:
@@ -480,9 +495,9 @@ def _settle(
         state = state_of(head, mesh, photos)
         after = errors(state.found)
         grown = {r: after.get(r, 0) - before.get(r, 0) for r in _moves(head, active)}
-        if max(grown.values(), default=0) <= WORSE and sum(grown.values()) <= WORSE:
+        region = _spoiled(grown, active)
+        if region is None:
             return state, sum(grown.values())
-        region = max(grown, key=lambda r: grown[r])
         guilty = [f for f in active if region in _moves(head, [f])] or active
         for f in guilty[-1:]:  # the least certain one
             f.on, f.outcome = False, "worse"

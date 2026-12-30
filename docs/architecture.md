@@ -412,7 +412,10 @@ What was learned:
   Now it keeps that pipe to itself (`_keep_stdin` in `cli.py`).
 - **PyMeshLab's Windows package needs one more package than its Mac package**, which the lock doesn't show. Only what
   the lock lists gets installed. Microsoft's C++ libraries are copied from the Windows that builds the installer.
-- **A single wrong point could decide what an outline says.** Other processors round a little differently, which made
-  one test fail now and then and led to this. A correction that fits well could be rejected. Now a difference has to
-  hold over a good part of a centimetre (`_clearest` in `vision/match.py`, since 0.8.1).
+- **Good corrections were rejected by chance.** Other processors round a little differently, so a test of a wider jaw
+  failed now and then on Windows. Two causes were found. A single wrong point could decide what an outline says; now a
+  difference has to hold over a good part of a centimetre (`_clearest` in `vision/match.py`, since 0.8.1). And the jaw
+  also moves the measurement of the chin, just around the limit for "made it worse": with the camera turned by a
+  fraction of a degree, almost half of the good corrections were given up. Now a region next to the correction may
+  get a little worse if the rest gains at least five times as much (`_spoiled` in `ai/refine.py`, since 0.8.2).
 - GitHub's Windows machines take about four times as long as an M-series Mac, so the tests have more time there.

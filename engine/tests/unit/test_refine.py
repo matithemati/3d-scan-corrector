@@ -14,6 +14,7 @@ from scan_engine.ai.refine import (
     PICTURE_PX,
     Head,
     Seen,
+    _spoiled,
     cost,
     errors,
     furthest,
@@ -22,7 +23,7 @@ from scan_engine.ai.refine import (
     state_of,
     taking_part,
 )
-from scan_engine.api.schemas import Photo, PhotoCamera, PhotoMatch, PhotoTags
+from scan_engine.api.schemas import Fix, Photo, PhotoCamera, PhotoMatch, PhotoTags
 from scan_engine.geometry.deform import Frame, head_part
 from scan_engine.geometry.mesh import Mesh
 from scan_engine.geometry.repair import crossing_faces
@@ -177,6 +178,19 @@ def test_a_correction_that_measures_worse_is_taken_back(fake, monkeypatch):
     fake.replies = [plan(fix("nose_tip", "back", 4.0))]
     done, after, _ = go()
     assert done.fixes[0].outcome == "worse" and not done.fixes[0].on and after is start()
+
+
+def test_a_small_side_effect_does_not_undo_a_large_gain():
+    def spoiled(region, **grown):
+        return _spoiled(grown, [Fix.model_construct(region=region)])
+
+    assert spoiled("jaw", jaw=-20.0, chin=1.7, nose=0.5) is None
+    assert spoiled("jaw", jaw=-20.0, chin=2.1) == "chin"  # too much, whatever the gain
+    assert spoiled("jaw", jaw=-3.0, chin=1.2) == "chin"  # the gain is too small for that
+    assert spoiled("chin", jaw=-20.0, chin=1.2) == "chin"  # not a side effect
+    assert spoiled("nose_tip", jaw=-20.0, nose=1.2) == "nose"
+    assert spoiled("jaw", nose=0.8, chin=0.9) is not None
+    assert spoiled("jaw") is None
 
 
 def test_nonsense_from_claude_does_no_harm(fake):

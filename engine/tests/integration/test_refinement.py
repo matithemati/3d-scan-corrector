@@ -103,6 +103,8 @@ def test_refining_switching_and_exporting(service, fake, matched, tmp_path):
     fake.replies = [plan(fix("jaw", "apart", 2.0)), fake.prefers("after"), plan()]
     events = run(service, **REFINE | {"passes": 3, "most_dollars": estimate["most_dollars"]})
     assert events[-1]["state"] == "succeeded", events[-1]
+    first = Store(matched).refined().passes[0]
+    assert first.fixes[0].outcome == "kept", first
     assert any("Pass 1 of 3" in e["message"] for e in events) and not fake.replies
     assert GOOD_KEY not in json.dumps(events)
     project = service.get("/project").json()
