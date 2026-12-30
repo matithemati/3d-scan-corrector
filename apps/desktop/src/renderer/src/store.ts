@@ -18,6 +18,7 @@ interface State {
   markFilled: boolean; // shows which colours no photo has
   language: Language;
   hasKey: boolean | null; // null until the engine has said so
+  hasMeshyKey: boolean | null;
   settingsOpen: boolean;
   claude: ClaudeSettings;
   strokes: { done: Touch[]; undone: Touch[] }; // made by hand, but not applied to the model yet
@@ -65,6 +66,7 @@ export const useStore = create<State>(() => ({
   markFilled: false,
   language: getLanguage(),
   hasKey: null,
+  hasMeshyKey: null,
   settingsOpen: false,
   claude: savedSettings(),
   strokes: { done: [], undone: [] },
@@ -102,7 +104,8 @@ export async function connect(): Promise<void> {
     set({ client });
     // Without access to the key everything else still works; the settings then show the reason.
     const { saved } = await client.hasKey().catch(() => ({ saved: false }));
-    set({ hasKey: saved });
+    const meshy = await client.hasMeshyKey().catch(() => ({ saved: false }));
+    set({ hasKey: saved, hasMeshyKey: meshy.saved });
   } catch (e) {
     // Electron prefixes errors that cross from the main process.
     set({ engineError: text(e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "") });
@@ -196,8 +199,9 @@ export async function adjust(change: { fixes?: Record<string, FixSetting>; touch
   return ok;
 }
 
-export async function rebuild(settings: RebuildSettings): Promise<void> {
-  await run("rebuild", { kind: "rebuild", settings });
+/** `maySend` is the user's yes to sending pictures to Meshy, given anew each time. */
+export async function rebuild(settings: RebuildSettings, maySend: boolean): Promise<void> {
+  await run("rebuild", { kind: "rebuild", settings, may_send: maySend });
 }
 
 export async function paintModel(photos: string[]): Promise<void> {

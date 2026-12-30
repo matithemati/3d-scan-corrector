@@ -363,9 +363,9 @@ Known limits on the sample, because the person stands differently in the photos 
 ## Hair and shoes
 
 Added after milestone 7. An optional step gives the hair strands and builds the shoes anew from the matched photos.
-Everything happens on this computer.
+Everything happens on this computer, unless a part is asked from Meshy (see "Hands and Meshy" below).
 
-The model is now built in this order: merged scans, **hair and shoes**, Claude's corrections, changes by hand.
+The model is now built in this order: merged scans, **hair, shoes and hands**, Claude's corrections, changes by hand.
 Corrections that were made before are applied again to the new shape, and "Return to the scan" undoes the step.
 
 - **Hair** (`vision/hair.py`): the photos say where the hair is and which way it runs. Lines are drawn along that
@@ -395,6 +395,30 @@ Limits:
 - No photo shows the back, so strands there go on from the sides, and hidden parts of a shoe come from the other shoe
   or an ordinary one. Both shoes get the same shape.
 - Both shoes have to stand apart in the scan. Sandals, high heels and boots over trousers haven't been tried.
+
+## Hands and Meshy
+
+Added in 0.9.0. The same step also makes hands anew, and each part (hair, shoes, hands) has its own source: as
+scanned, made on this computer, or from [Meshy](https://docs.meshy.ai), a paid service.
+
+- **Finding a hand** (`vision/hands.py`): clay pictures of the arms from many sides go through MediaPipe's hand model.
+  Where enough views agree, their rays give 21 joints in space. A hand in a pocket isn't found and stays as scanned.
+- **Making it** (`geometry/hand.py`): fingers are tubes around the joints, with creases and nails, and flow into the
+  palm. Only the fingers are replaced, from their first joint on; the scanned back of the hand stays.
+- **Colours:** arms hang differently in photos than in the scan, so hands there would land on the clothes. Their pixels
+  are left out and the new hands get the median colour of the skin, redder at the joints and lighter on the nails. The
+  lower arm takes the colour from further up where the photos contradict it, such as a sleeve that was rolled up.
+- **Meshy** (`ai/meshy.py`, `vision/borrow.py`): a cut-out on white is sent, and the shape that comes back is posed or
+  placed like the part in the scan. Hands are bent bone by bone, shoes give their relief and hair its strands. If the
+  shape doesn't fit, the one made here is used and a note says so. The face isn't offered: a generated face would only
+  resemble the person, while the scan has their real one.
+- **Money and privacy:** every run needs `may_send`, which the app sets from a checkbox that is cleared each time. A
+  request that creates a task is never repeated, because it could be charged twice. Results are kept in the project's
+  `meshy` folder, started tasks are picked up again, and tasks are deleted at Meshy after the download.
+- **The key** is kept like Anthropic's. With `SCAN_ENGINE_TEST_MESHY` set, only a stand-in on this computer is used.
+
+On the real sample, hair, shoes and one hand take 2 min 40 s together. The left hand was found, the right one wasn't.
+**Meshy has only been tried with the stand-in**, so how good its shapes are is not known yet.
 
 ## Milestone 8 results
 

@@ -37,6 +37,10 @@ TURNED_MM = 1.5  # a surface that faces another way counts as this much further 
 LEAST = 0.02  # with less evidence than this, a colour counts as filled
 
 
+ELBOW_MM = 190.0  # above the wrist; from here up the photos are believed
+HAND_REACH_MM = 260.0  # arms hang differently in each photo, but not that much
+
+
 class PaintError(ValueError):
     """The model can't be coloured. The message is shown to the user."""
 
@@ -189,12 +193,56 @@ def sight(rays: Renderer, pose: Pose, slack: float, mesh: Mesh) -> Callable[[Vec
 
 @dataclass(slots=True)
 class Painted:
-    """Points that already have a colour, such as those of the rebuilt shoes."""
+    """Points that already have a colour, such as those of the rebuilt shoes.
+
+    Where `sure` is below 0 the photos decide, however close a painted point is.
+    """
 
     points: Vec
     normals: Vec
     light: Vec
     sure: Vec
+
+    def plus(self, other: Painted) -> Painted:
+        return Painted(
+            np.concatenate([self.points, other.points]),
+            np.concatenate([self.normals, other.normals]),
+            np.concatenate([self.light, other.light]),
+            np.concatenate([self.sure, other.sure]),
+        )
+
+
+@dataclass(slots=True)
+class Arm:
+    """The lower part of an arm. Photos show it elsewhere, or with the sleeve rolled up."""
+
+    points: Vec
+    normals: Vec
+    high: Vec  # mm above the wrist
+
+
+def take_hands_out(shots: list[Shot], middles: Vec) -> Vec | None:
+    """The colour of the hands in the photos. Their pixels are no longer used then. None without any skin."""
+    from scipy.ndimage import binary_dilation
+
+    seen, face = [], []
+    for shot in shots:
+        body = shot.body or shot.head
+        h, w = shot.labels.shape
+        y, x = np.mgrid[0:h, 0:w]
+        mine = np.zeros((h, w), bool)
+        for at in body.project(middles):
+            mine |= np.hypot(x - at[0], y - at[1]) < HAND_REACH_MM * body.scale
+        mine &= shot.labels == BODY_SKIN
+        face.append(shot.light[shot.labels == FACE_SKIN])
+        if mine.sum() > 100:
+            light = shot.light[mine]
+            bright = light.mean(axis=1)
+            # Neither the shadow between the fingers nor a glint.
+            seen.append(light[(bright >= np.quantile(bright, 0.4)) & (bright <= np.quantile(bright, 0.9))])
+            shot.labels[binary_dilation(mine, iterations=3)] = BACKGROUND
+    pixels = np.concatenate(seen or face)
+    return np.median(pixels, axis=0).astype(np.float64) if len(pixels) else None
 
 
 class Painter:
@@ -209,6 +257,7 @@ class Painter:
         neck: Vec,
         progress: Callable[[float, str], None] = lambda *_: None,
         painted: Painted | None = None,
+        arms: list[Arm] | None = None,
     ) -> None:
         if not shots:
             raise PaintError("At least one photo has to match the model well.")
@@ -246,6 +295,37 @@ class Painter:
         self._painted_tree = (
             cKDTree(np.hstack([painted.points, TURNED_MM * painted.normals])) if painted else None
         )
+        self._arms = []
+        for arm in arms or []:
+            upper = np.flatnonzero(arm.high > ELBOW_MM)
+            if not len(upper):
+                continue
+            colour, sure, _ = self._gather(arm.points[upper], arm.normals[upper])
+            if (sure > 0.25).sum() < 50:
+                continue
+            # What the arm wears near the elbow, where the photos agree with the scan.
+            wears = np.median(np.log(colour[sure > 0.25] + 1e-3), axis=0)
+            self._arms.append((cKDTree(np.hstack([arm.points, TURNED_MM * arm.normals])), arm, wears))
+
+    def _sleeves(self, points: Vec, normals: Vec, soft: Vec) -> Vec:
+        """Corrects log colours on the lower arms, in place, where they can't be those of the arm.
+
+        Returns how much of each was replaced.
+        """
+        changed = np.zeros(len(points))
+        for tree, arm, wears in self._arms:
+            low, high = arm.points.min(axis=0) - 5, arm.points.max(axis=0) + 5
+            near = np.flatnonzero(((points > low) & (points < high)).all(axis=1))
+            gap, which = tree.query(
+                np.hstack([points[near], TURNED_MM * normals[near]]), distance_upper_bound=6.0, workers=-1
+            )
+            found = np.isfinite(gap)
+            near = near[found]
+            off = np.abs(soft[near] - wears).max(axis=1)
+            share = _ramp(off, 0.5, 1.0) * (1 - _ramp(arm.high[which[found]], ELBOW_MM - 20, ELBOW_MM + 20))
+            soft[near] += share[:, None] * (wears - soft[near])
+            changed[near] = np.maximum(changed[near], share)
+        return changed
 
     @property
     def sharpest(self) -> float:
@@ -266,9 +346,10 @@ class Painter:
             fill = np.einsum("ij,ijk->ik", share / share.sum(axis=1, keepdims=True), self._fill[which])
             mixed = np.log(colour + 1e-3)
             mixed[rest] += (1 - have[rest]) * (fill - mixed[rest])
+            kept = 1 - self._sleeves(p, n, mixed)
             mixed = np.exp(mixed) - 1e-3
-            out[i : i + 1_000_000] = to_srgb(mixed * detail**have)
-            known[i : i + 1_000_000] = np.minimum(sure / 0.25, 1)
+            out[i : i + 1_000_000] = to_srgb(mixed * detail ** (have * kept[:, None]))
+            known[i : i + 1_000_000] = np.minimum(sure / 0.25, 1) * kept
         if self._painted and self._painted_tree:
             near = np.flatnonzero(points[:, 1] < self._painted.points[:, 1].max() + 5)
             gap, which = self._painted_tree.query(
@@ -277,6 +358,7 @@ class Painter:
                 workers=-1,
             )
             found = np.isfinite(gap)
+            found[found] = self._painted.sure[which[found]] >= 0
             out[near[found]] = to_srgb(self._painted.light[which[found]])
             known[near[found]] = self._painted.sure[which[found]]
         return out, known

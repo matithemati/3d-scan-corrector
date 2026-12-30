@@ -24,6 +24,8 @@ NOT_SHOWN = [
     r"^(The outline of this region can't be seen in this view|A spot needs a place)",
     r"^(data retention|credit balance|Anthropic API key|3D Scan|Scan Engine|Bearer \{|\{\} \{\} \()",
     r"^(: keep-alive|data: |solid scan|endsolid|  vertex|facet normal| endloop|Nothing is left)",
+    r"^(Authorization|Left|Meshy API key|Retry-After)$|^Meshy (task ended|didn't delete|answered|pointed to)",
+    r"^Download from Meshy failed",
     r"^(newmtl|# 3D|mtllib|usemtl|Painter|Shot|Camera needs|Ng$)",
 ]
 

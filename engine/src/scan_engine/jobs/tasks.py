@@ -50,11 +50,13 @@ from ..project.store import Store, beside, new_id
 
 if TYPE_CHECKING:
     from ..ai.refine import Head, Seen, State
+    from ..geometry.hand import Hand
     from ..geometry.mesh import Mesh
     from ..geometry.texture import Unwrapped
     from ..vision.camera import Pose
     from ..vision.paint import Painter, Shot
     from ..vision.render import Renderer
+    from ..vision.shoes import Worn
 
 
 FEET_MM = 130.0  # new shoes are shown in as much detail as the head
@@ -353,7 +355,7 @@ def export_model(req: ExportRequest, ctx: Context) -> None:
                 write_obj(draft, final, others[0].name, flat)
         ctx.progress(0.9, "Preparing the 3D view")
         revision = new_id()
-        shod = rebuilt is not None and rebuilt.settings.shoes
+        shod = rebuilt is not None and rebuilt.settings.shoes != "scan"
         vertices, faces = focused_proxy(done.mesh, head, reach, FEET_MM if shod else 0)
         ctx.store.save_view("export", revision, vertices, faces)
         if painter:
@@ -467,14 +469,15 @@ def _shots(
 
 def _painter(ctx: Context, mesh: Mesh, photos: list[Photo], start: float, end: float) -> Painter:
     from ..vision.detect import BACKGROUND
-    from ..vision.paint import Painted, Painter, PaintError
+    from ..vision.paint import Arm, Painted, Painter, PaintError, take_hands_out
     from ..vision.render import Renderer
 
     rays = Renderer(mesh)
     shots, head, neck = _shots(
         ctx, mesh, rays, photos, lambda p, m: ctx.progress(start + 0.4 * (end - start) * p, m)
     )
-    painted, shoes = None, ctx.store.shoes()
+    arms = []
+    painted, shoes, hands = None, ctx.store.shoes(), ctx.store.hands()
     if shoes:
         # The new shoes bring their own colours. Feet stand differently in each photo, so what shows shoes
         # there would end up on the trousers.
@@ -483,6 +486,22 @@ def _painter(ctx: Context, mesh: Mesh, photos: list[Photo], start: float, end: f
             if photo.id in shoes:
                 shown = np.unpackbits(shoes[photo.id].astype(np.uint8), count=shot.labels.size)
                 shot.labels[shown.reshape(shot.labels.shape) > 0] = BACKGROUND
+    if hands:
+        # Arms hang differently too. The new hands take the colour of the skin, and what shows hands in the
+        # photos is left out.
+        skin = take_hands_out(shots, np.asarray(hands["middles"], float))
+        if skin is not None:
+            points = np.asarray(hands["points"], float)
+            mine = Painted(
+                points,
+                np.asarray(hands["normals"], float),
+                np.clip(skin * np.asarray(hands["tint"], float), 0, 1),
+                np.where(np.asarray(hands["skin"]) > 0, 0.5, -1.0),
+            )
+            painted = painted.plus(mine) if painted else mine
+        for k in range(len(hands["middles"])):
+            own = np.asarray(hands["arm_of"]) == k
+            arms.append(Arm(*(np.asarray(hands[n], float)[own] for n in ("arm", "arm_normals", "arm_high"))))
     try:
         return Painter(
             mesh,
@@ -492,6 +511,7 @@ def _painter(ctx: Context, mesh: Mesh, photos: list[Photo], start: float, end: f
             neck,
             lambda p, m: ctx.progress(start + (end - start) * (0.4 + 0.6 * p), m),
             painted,
+            arms,
         )
     except PaintError as e:
         raise UserError(str(e)) from e
@@ -927,10 +947,130 @@ def adjust(req: AdjustRequest, ctx: Context) -> None:
     )
 
 
+def _hands(ctx: Context, mesh: Mesh, rays: Renderer, others: bool) -> list[Hand]:
+    """The hands that can be made anew. Says which can't."""
+    from ..geometry.hand import fit
+    from ..vision.hands import find_hands
+
+    ctx.progress(0.25, "Finding the hands")
+    found = find_hands(mesh, rays, lambda p: ctx.progress(0.25 + 0.06 * p, "Finding the hands"))
+    if not found and not others:
+        raise UserError("No hand can be made out in the scan, so the hands can't be made anew.")
+    sides = {h.left for h in found}
+    if not sides:
+        ctx.notes.append("No hand can be made out in the scan, so the hands stay as scanned.")
+    elif True not in sides:
+        ctx.notes.append("The left hand can't be made out in the scan, so it stays as scanned.")
+    elif False not in sides:
+        ctx.notes.append("The right hand can't be made out in the scan, so it stays as scanned.")
+    return [fit(h.left, h.joints, rays) for h in found]
+
+
+def _save_skin(ctx: Context, revision: str, mesh: Mesh, hands: list[Hand], skins: list[Mesh]) -> None:
+    from scipy.spatial import cKDTree
+
+    from ..geometry.align import vertex_normals
+    from ..geometry.hand import bare_skin, forearm, tint
+    from ..vision.render import Renderer
+
+    ids = [bare_skin(mesh, h, m) for h, m in zip(hands, skins, strict=True)]
+    tones = [tint(mesh.vertices[i], h) for i, h in zip(ids, hands, strict=True)]
+    skin = np.zeros(len(mesh.vertices), bool)
+    skin[np.concatenate(ids)] = True
+    # What lies next to a hand is kept too, so that the colour ends where the hand does.
+    gap, _ = cKDTree(mesh.vertices[skin]).query(mesh.vertices, distance_upper_bound=9.0, workers=-1)
+    beside = np.flatnonzero(np.isfinite(gap) & ~skin)
+    every = np.concatenate([*ids, beside])
+    rays, normals = Renderer(mesh), vertex_normals(mesh)
+    arms = [forearm(mesh, h, rays) for h in hands]
+    arm = np.concatenate([i for i, _ in arms])
+    arrays = {
+        "points": mesh.vertices[every],
+        "normals": normals[every],
+        "tint": np.concatenate([*tones, np.ones((len(beside), 3))]),
+        "skin": np.r_[np.ones(len(every) - len(beside)), np.zeros(len(beside))],
+        "arm": mesh.vertices[arm],
+        "arm_normals": normals[arm],
+        "arm_high": np.concatenate([high for _, high in arms]),
+        "arm_of": np.concatenate([np.full(len(i), k) for k, (i, _) in enumerate(arms)]),
+        "middles": np.array([h.joints.mean(axis=0) for h in hands]),
+    }
+    ctx.store.save_hands(revision, {k: v.astype(np.float32) for k, v in arrays.items()})
+
+
+class _Helper:
+    """Gets parts from Meshy. A part that no photo shows well costs nothing and is made here instead."""
+
+    def __init__(self, ctx: Context, shots: list[Shot], head: NDArray[np.float64]) -> None:
+        from ..ai.meshy import Meshy
+
+        assert ctx.secret is not None
+        self.ctx, self.shots, self.head = ctx, shots, head
+        self.meshy = Meshy(ctx.secret, ctx.store.path / "meshy")
+
+    def _make(self, pictures: list[NDArray[np.uint8]], text: str) -> Mesh:
+        return self.meshy.make(pictures, lambda p: self.ctx.progress(0.31 + 0.04 * p, text))
+
+    def shoes(self, worn: Worn) -> None:
+        from ..vision.borrow import fit_shoe, shoe_pictures
+        from ..vision.shoes import settled
+
+        pictures, left = shoe_pictures(worn)
+        relief = fit_shoe(self._make(pictures, "Meshy is making the shoes"), worn.skin, left)
+        if relief is None:
+            self.ctx.notes.append("The shoe from Meshy doesn't fit the scan, so the shoes were made here.")
+            return
+        worn.relief = settled(worn.skin, relief, worn.stands[0])
+
+    def hands(self, hands: list[Hand]) -> dict[bool, Mesh]:
+        from ..vision.borrow import fit_hand, hand_picture
+
+        out = {}
+        for hand in hands:
+            picture = hand_picture(self.shots, hand)
+            if picture is None:
+                self.ctx.notes.append(
+                    "No photo shows the left hand well enough for Meshy, so it was made here."
+                    if hand.left
+                    else "No photo shows the right hand well enough for Meshy, so it was made here."
+                )
+                continue
+            model = fit_hand(self._make([picture], "Meshy is making the hands"), hand)
+            if model is None:
+                self.ctx.notes.append(
+                    "The left hand from Meshy doesn't fit the scan, so it was made here."
+                    if hand.left
+                    else "The right hand from Meshy doesn't fit the scan, so it was made here."
+                )
+                continue
+            out[hand.left] = model
+        return out
+
+    def hair(self, mesh: Mesh, rays: Renderer) -> Renderer | None:
+        from ..geometry.align import find_landmarks
+        from ..vision.borrow import fit_head, head_pictures
+        from ..vision.render import Renderer
+
+        pictures = head_pictures(self.shots, self.head)
+        marks = find_landmarks(mesh, rays)
+        face = marks.points if marks else None
+        if not pictures or face is None:
+            self.ctx.notes.append("No photo shows the hair well enough for Meshy, so it was made here.")
+            return None
+        model = fit_head(self._make(pictures, "Meshy is making the hair"), face)
+        if model is None:
+            self.ctx.notes.append("The head from Meshy doesn't fit the scan, so the hair was made here.")
+            return None
+        return Renderer(model)
+
+
 def rebuild(req: RebuildRequest, ctx: Context) -> None:
-    """Makes hair and shoes from the photos, and applies the corrections there are to the new shape."""
+    """Makes hair, shoes and hands anew, and applies the corrections there are to the new shape."""
+    from ..ai.meshy import MeshyError
     from ..ai.refine import shaped, state_of
     from ..geometry.export import wall_thickness
+    from ..geometry.hand import HandError
+    from ..geometry.hand import put_on as put_hands_on
     from ..geometry.prepare import focused_proxy
     from ..geometry.repair import crosses_after, repair
     from ..geometry.shoe import ShoeError, put_on
@@ -948,19 +1088,38 @@ def rebuild(req: RebuildRequest, ctx: Context) -> None:
     old, had = ctx.store.refined(), ctx.store.rebuilt()
     ctx.progress(0.01, "Loading the model")
     made: Rebuilt | None = None
-    if wanted.hair or wanted.shoes:
+    if wanted.sends and not (req.may_send and ctx.secret):
+        raise UserError("Agree to sending the pictures to Meshy first.")
+    if wanted.any:
         photos = [p for p in matched if p.match and p.match.sure]
-        if not photos:
+        if not photos and wanted.needs_photos:
             raise UserError("Match the photos with the model first. At least one has to match well.")
+        if not wanted.needs_photos:
+            photos = []
         mesh = ctx.store.load_mesh("merged", "clean")
         rays = Renderer(mesh)
-        shots, head, neck = _shots(ctx, mesh, rays, photos, lambda p, m: ctx.progress(0.03 + 0.12 * p, m))
+        shots: list[Shot] = []
+        head = neck = np.array(merged.head)
+        if photos:
+            shots, head, neck = _shots(ctx, mesh, rays, photos, lambda p, m: ctx.progress(0.03 + 0.12 * p, m))
         revision, seen_share = new_id(), None
+        helper = _Helper(ctx, shots, head) if wanted.sends else None
         try:
-            worn = None
-            if wanted.shoes:  # first, because this is what most often can't be done
+            worn, hands, models = None, [], {}
+            skins: list[Mesh] = []
+            if wanted.shoes != "scan":  # first, because this is what most often can't be done
                 feet = [(to_srgb(s.light), s.labels, s.body) if s.body else None for s in shots]
-                worn = rebuild_shoes(mesh, feet, lambda p, m: ctx.progress(0.15 + 0.2 * p, m))
+                worn = rebuild_shoes(mesh, feet, lambda p, m: ctx.progress(0.15 + 0.1 * p, m))
+            if wanted.hands != "scan":
+                hands = _hands(ctx, mesh, rays, wanted.any_but_hands)
+            # Everything that can fail for free is done. Only now is Meshy asked.
+            if helper and worn and wanted.shoes == "meshy":
+                helper.shoes(worn)
+            if helper and hands and wanted.hands == "meshy":
+                models = helper.hands(hands)
+            locks = None
+            if helper and wanted.hair and wanted.hair_from == "meshy":
+                locks = helper.hair(mesh, rays)
             if wanted.hair:
                 ctx.progress(0.35, "Finding the hair")
                 mesh = carve(mesh, shots, head)
@@ -971,24 +1130,31 @@ def rebuild(req: RebuildRequest, ctx: Context) -> None:
                     head,
                     neck,
                     wanted.hair,
-                    lambda p, m: ctx.progress(0.35 + 0.25 * p, m),
+                    lambda p, m: ctx.progress(0.35 + 0.2 * p, m),
+                    locks,
                 )
                 mesh, seen_share = combed.mesh, combed.seen
             if worn:
-                ctx.progress(0.6, "Putting the shoes on")
+                ctx.progress(0.56, "Putting the shoes on")
                 mesh = put_on(mesh, worn.skin, worn.points, worn.stands)
                 ctx.store.save_shoes(
                     revision, worn.colours([p.id for p in photos], [s.labels.shape for s in shots])
                 )
-        except (HairError, ShoeError) as e:
+            if hands:
+                ctx.progress(0.59, "Joining the new hands with the model")
+                mesh, skins = put_hands_on(mesh, hands, rays, models)
+        except (HairError, ShoeError, HandError, MeshyError) as e:
             raise UserError(str(e)) from e
         done = repair(mesh, lambda p, m: ctx.progress(0.63 + 0.17 * p, m))
         if not done.printable:
-            raise UserError("The new hair or shoes would leave the model damaged, so nothing was changed.")
+            raise UserError("The new parts would leave the model damaged, so nothing was changed.")
         mesh = done.mesh
         ctx.progress(0.8, "Preparing the 3D view")
         close_up = 1.6 * float(np.median(np.linalg.norm(np.array(merged.seam) - head, axis=1)))
-        vertices, faces = focused_proxy(mesh, head, close_up, FEET_MM if wanted.shoes else 0)
+        if hands:
+            _save_skin(ctx, revision, mesh, hands, skins)
+        near = [(h.joints.mean(axis=0), 130.0 * h.size) for h in hands]
+        vertices, faces = focused_proxy(mesh, head, close_up, FEET_MM if wanted.shoes != "scan" else 0, near)
         ctx.progress(0.84, "Measuring how thick it is")
         thickness = wall_thickness(mesh, Renderer(mesh), vertices)
         ctx.store.save_mesh("rebuilt", "clean", revision, mesh)
@@ -1001,6 +1167,8 @@ def rebuild(req: RebuildRequest, ctx: Context) -> None:
             settings=wanted,
             photos=[p.id for p in photos],
             hair_seen=seen_share,
+            hands=["left" if h.left else "right" for h in hands],
+            credits=helper.meshy.credits if helper else 0,
             triangles=len(mesh.faces),
             size=_point(hi - lo),
         )

@@ -747,6 +747,7 @@ dependencies = [
     { name = "embreex" },
     { name = "fast-simplification" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "keyring" },
     { name = "libigl" },
     { name = "manifold3d" },
@@ -767,7 +768,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
@@ -780,6 +780,7 @@ requires-dist = [
     { name = "embreex", specifier = ">=4.4" },
     { name = "fast-simplification", specifier = ">=0.2" },
     { name = "fastapi", specifier = ">=0.170" },
+    { name = "httpx", specifier = ">=0.28" },
     { name = "keyring", specifier = ">=25.7" },
     { name = "libigl", specifier = ">=2.6.3" },
     { name = "manifold3d", specifier = ">=4.0" },
@@ -800,7 +801,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx", specifier = ">=0.28" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.8" },

@@ -44,16 +44,18 @@ const region = (name: string) => page.getByRole("region", { name });
 const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
 
 /** Answers like Claude would. With it, the engine neither reaches Anthropic nor the system's key store. */
-let claude: ChildProcess;
+const standIns: ChildProcess[] = [];
 const KEY = "sk-ant-test-0123456789-good";
-async function standIn(): Promise<string> {
-  claude = spawn("uv", ["run", "python", "-m", "tests.fixtures.fake_claude"], {
+const MESHY_KEY = "msy_stand_in_key_for_tests";
+async function standIn(name: "claude" | "meshy"): Promise<string> {
+  const child = spawn("uv", ["run", "python", "-m", `tests.fixtures.fake_${name}`], {
     cwd: engineDir,
     stdio: ["pipe", "pipe", "inherit"],
   });
+  standIns.push(child);
   return new Promise((done, failed) => {
-    claude.stdout!.once("data", (d: Buffer) => done(d.toString().trim()));
-    claude.once("exit", () => failed(new Error("The stand-in for Claude did not start.")));
+    child.stdout!.once("data", (d: Buffer) => done(d.toString().trim()));
+    child.once("exit", () => failed(new Error(`The stand-in for ${name} did not start.`)));
   });
 }
 
@@ -65,7 +67,8 @@ beforeAll(async () => {
   // Set SCAN_APP to test a packaged app instead of the development build.
   const packaged = process.env.SCAN_APP;
   const profile = `--user-data-dir=${join(dir, "profile")}`;
-  const env = { ...process.env, SCAN_ENGINE_TEST_API: await standIn() } as Record<string, string>;
+  const [claude, meshy] = await Promise.all([standIn("claude"), standIn("meshy")]);
+  const env = { ...process.env, SCAN_ENGINE_TEST_API: claude, SCAN_ENGINE_TEST_MESHY: meshy } as Record<string, string>;
   app = await _electron.launch(
     packaged ? { executablePath: packaged, args: [profile], env } : { args: [desktop, profile], env },
   );
@@ -74,7 +77,7 @@ beforeAll(async () => {
   // React Three Fiber 9 still uses a class that Three.js has renamed.
   const known = "THREE.Clock: This module has been deprecated.";
   page.on("console", (m) => {
-    if (m.location().url.endsWith("/key")) return; // Chromium reports the wrong key that a test types on purpose
+    if (/\/(key|meshy\/balance)$/.test(m.location().url)) return; // Chromium reports the wrong keys typed on purpose
     if (m.text().includes("GPU stall due to ReadPixels")) return; // screenshots on a computer without a graphics card
     if (["error", "warning"].includes(m.type()) && !m.text().startsWith(known)) problems.push(m.text());
   });
@@ -88,7 +91,7 @@ beforeEach(({ onTestFailed }) => {
   });
 });
 afterAll(async () => {
-  claude?.stdin!.end();
+  for (const child of standIns) child.stdin!.end();
   await app?.close();
 });
 
@@ -427,14 +430,15 @@ test("keeps the API key out of the page", async () => {
   await region("Corrections").getByRole("button", { name: "Refine with Claude" }).click();
   await region("Refine with Claude").getByRole("button", { name: "Add your API key" }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
-  await settings.getByLabel("Paste your key").fill("hello");
-  await settings.getByRole("button", { name: "Save and test" }).click();
-  await settings.getByRole("status").getByText("sk-ant-").waitFor();
-  await settings.getByLabel("Paste your key").fill(KEY);
-  await settings.getByRole("button", { name: "Save and test" }).click();
-  await settings.getByText("It works with this model").waitFor();
-  await settings.getByRole("button", { name: "Test connection" }).click();
-  await settings.getByText("Connected.").waitFor();
+  const claude = settings.getByRole("region", { name: "Anthropic API key" });
+  await claude.getByLabel("Paste your key").fill("hello");
+  await claude.getByRole("button", { name: "Save and test" }).click();
+  await claude.getByRole("status").getByText("sk-ant-").waitFor();
+  await claude.getByLabel("Paste your key").fill(KEY);
+  await claude.getByRole("button", { name: "Save and test" }).click();
+  await claude.getByText("It works with this model").waitFor();
+  await claude.getByRole("button", { name: "Test connection" }).click();
+  await claude.getByText("Connected.").waitFor();
   await settings.getByLabel("Claude Opus 5.6").check();
   expect(await settings.innerText()).toContain("30 days");
   const kept = await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify(localStorage));
@@ -589,27 +593,66 @@ test("retouches by hand, with a preview that matches the result", async () => {
   await region("Fit").waitFor();
 });
 
-test("offers new hair and shoes, and keeps the model when the photos don't show them", async () => {
-  await press("Improve hair and shoes");
+test("offers new hair, shoes and hands, and keeps the model when they can't be made", async () => {
+  await press("Improve hair, shoes and hands");
   const before = await view3d();
-  const panel = region("Hair and shoes from the photos");
+  const panel = region("Choose what to make anew");
   const hair = panel.getByLabel(/^Hair/);
-  const shoes = panel.getByRole("checkbox", { name: /^Make the shoes anew/ });
+  const shoes = panel.getByLabel(/^Shoes/);
+  const hands = panel.getByLabel(/^Hands/);
   const apply = panel.getByRole("button", { name: "Apply" });
   expect(await hair.inputValue()).toBe("1");
-  expect(await shoes.isChecked()).toBe(true);
+  for (const part of [shoes, hands]) expect(await part.inputValue()).toBe("local");
   expect(await apply.isEnabled()).toBe(true);
-  // With both off there is nothing to do.
-  await hair.selectOption("As scanned");
-  await shoes.uncheck();
+  // With everything as scanned there is nothing to do.
+  for (const part of [hair, shoes, hands]) await part.selectOption("As scanned");
   expect(await apply.isDisabled()).toBe(true);
 
   // The figure has no shoes, and its photo shows only the upper half.
-  await shoes.check();
+  await shoes.selectOption("Made on this computer, free");
   await apply.click();
   await panel.getByText(/The two shoes can't be told apart|No photo shows both shoes/).waitFor();
   expect(await apart(before, await view3d())).toBe(0);
   await region("Corrections").getByText("1 correction and 1 change by hand are part of the model.").waitFor();
+  await shoes.selectOption("As scanned");
+});
+
+test("sends nothing to Meshy without a key and a yes", async () => {
+  const panel = region("Choose what to make anew");
+  const sending = panel.getByRole("group", { name: "Sending to Meshy" });
+  const apply = panel.getByRole("button", { name: "Apply" });
+  expect(await sending.count()).toBe(0);
+  await panel.getByLabel(/^Hands/).selectOption("From Meshy, for credits");
+  await sending.getByText("Costs up to 40 credits.").waitFor();
+  expect(await apply.isDisabled()).toBe(true);
+
+  await sending.getByRole("button", { name: "Add your Meshy key" }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const meshy = settings.getByRole("region", { name: "Meshy API key" });
+  await meshy.getByLabel("Paste your key").fill("msy_a_wrong_key_for_tests");
+  await meshy.getByRole("button", { name: "Save and test" }).click();
+  await meshy.getByText("Meshy didn't accept the API key.").waitFor();
+  await meshy.getByRole("button", { name: "Replace" }).click();
+  await meshy.getByLabel("Paste your key").fill(MESHY_KEY);
+  await meshy.getByRole("button", { name: "Save and test" }).click();
+  await meshy.getByText("Credits on your account: 100.").waitFor();
+  const kept = await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify(localStorage));
+  expect(kept).not.toContain(MESHY_KEY);
+  await settings.getByRole("button", { name: "Close" }).click();
+
+  const yes = sending.getByRole("checkbox", { name: "Send the cut-outs to Meshy this time" });
+  expect(await apply.isDisabled()).toBe(true);
+  await yes.check();
+  expect(await apply.isEnabled()).toBe(true);
+  // A yes doesn't cover what is chosen afterwards.
+  await panel.getByLabel(/^Shoes/).selectOption("From Meshy, for credits");
+  expect(await yes.isChecked()).toBe(false);
+  await panel.getByLabel(/^Shoes/).selectOption("As scanned");
+  await yes.check();
+  await apply.click();
+  // The arms of the figure end without hands, so there is nothing to send.
+  await panel.getByText("No hand can be made out in the scan, so the hands can't be made anew.").waitFor();
+  expect(await yes.isChecked()).toBe(false);
   await panel.getByRole("button", { name: "Close" }).click();
   await region("Fit").waitFor();
 });

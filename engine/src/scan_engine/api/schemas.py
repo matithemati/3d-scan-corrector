@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..geometry.deform import Change, Reach, Region, Side
 
@@ -146,19 +146,49 @@ class MergedModel(ApiModel):
 # ---- hair and shoes -------------------------------------------------------------------------------
 
 
+Source = Literal["scan", "local", "meshy"]  # as scanned, made on this computer, or made by Meshy
+
+
 class RebuildSettings(ApiModel):
     hair: float = Field(default=1.0, ge=0, le=2)  # how strongly the strands stand out; 0 leaves it as scanned
-    shoes: bool = True  # make them anew from the photos
+    hair_from: Literal["local", "meshy"] = "local"
+    shoes: Source = "local"
+    hands: Source = "scan"
+
+    @field_validator("shoes", mode="before")
+    @classmethod
+    def _was_a_switch(cls, value: object) -> object:
+        """Projects of older versions."""
+        return {True: "local", False: "scan"}.get(value, value) if isinstance(value, bool) else value
+
+    @property
+    def sends(self) -> bool:
+        """Whether pictures go to Meshy."""
+        return "meshy" in (self.shoes, self.hands) or (self.hair > 0 and self.hair_from == "meshy")
+
+    @property
+    def any_but_hands(self) -> bool:
+        return self.hair > 0 or self.shoes != "scan"
+
+    @property
+    def needs_photos(self) -> bool:
+        return self.any_but_hands or self.hands == "meshy"
+
+    @property
+    def any(self) -> bool:
+        return self.any_but_hands or self.hands != "scan"
 
 
 class Rebuilt(ApiModel):
-    """The merged model with hair and shoes made from the photos. Corrections are applied on top of it."""
+    """The merged model with hair, shoes and hands made anew. Corrections are applied on top of it."""
 
     merged_revision: str
     revision: str
     settings: RebuildSettings
     photos: list[str]  # that were used
     hair_seen: float | None  # share of the hair that a photo shows; None if it was left as scanned
+    hands: list[Literal["left", "right"]] = []  # that were made anew
+    credits: int = 0  # that Meshy charged for it
     triangles: int
     size: Size
 
@@ -390,6 +420,10 @@ class TestKeyRequest(ApiModel):
     model: ClaudeModel
 
 
+class MeshyBalance(ApiModel):
+    credits: int
+
+
 class Estimate(ApiModel):
     photos: int  # how many can take part
     usual_dollars: float
@@ -489,10 +523,11 @@ class AdjustRequest(ApiModel):
 
 
 class RebuildRequest(ApiModel):
-    """Makes hair and shoes from the photos. With both switched off, they are as scanned again."""
+    """Makes hair, shoes and hands anew. With all switched off, they are as scanned again."""
 
     kind: Literal["rebuild"]
     settings: RebuildSettings
+    may_send: bool = False  # the user agreed to send pictures to Meshy and to pay for it, this time
 
 
 class PaintRequest(ApiModel):

@@ -1,4 +1,4 @@
-import type { ClaudeModel, Estimate, Health, JobRequest, JobStatus, KeyStatus, Model, PhotoTags, Project, Role } from "@scan/api-types";
+import type { ClaudeModel, Estimate, Health, JobRequest, JobStatus, KeyStatus, MeshyBalance, Model, PhotoTags, Project, Role } from "@scan/api-types";
 import type { EngineConnection } from "../../shared";
 
 /** Splits a server-sent-event byte stream into JSON messages, whatever the chunk boundaries. */
@@ -58,14 +58,23 @@ export class EngineClient {
 
   private async key(path: string, method: string, body?: unknown): Promise<KeyStatus> {
     const init = body === undefined ? { method } : { method, body: JSON.stringify(body) };
-    return (await this.send(`/key${path}`, init)).json() as Promise<KeyStatus>;
+    return (await this.send(path, init)).json() as Promise<KeyStatus>;
   }
 
   /** The key only travels towards the engine. All that comes back is whether there is one. */
-  hasKey = () => this.key("", "GET");
-  saveKey = (key: string) => this.key("", "PUT", { key });
-  removeKey = () => this.key("", "DELETE");
-  testKey = (model: ClaudeModel) => this.key("/test", "POST", { model });
+  hasKey = () => this.key("/key", "GET");
+  saveKey = (key: string) => this.key("/key", "PUT", { key });
+  removeKey = () => this.key("/key", "DELETE");
+  testKey = (model: ClaudeModel) => this.key("/key/test", "POST", { model });
+
+  hasMeshyKey = () => this.key("/meshy/key", "GET");
+  saveMeshyKey = (key: string) => this.key("/meshy/key", "PUT", { key });
+  removeMeshyKey = () => this.key("/meshy/key", "DELETE");
+  /** Free, and shows that the key works. */
+  async meshyBalance(): Promise<number> {
+    const { credits } = (await (await this.send("/meshy/balance")).json()) as MeshyBalance;
+    return credits;
+  }
 
   async estimate(model: ClaudeModel, passes: number, fallback: boolean, signal: AbortSignal): Promise<Estimate> {
     const query = `model=${model}&passes=${passes}&fallback=${fallback}`;

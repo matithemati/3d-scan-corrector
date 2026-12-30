@@ -57,9 +57,10 @@ def median_edge(mesh: Mesh) -> float:
 
 
 def focused_proxy(
-    mesh: Mesh, centre: Vec, radius: float, feet: float = 0.0
+    mesh: Mesh, centre: Vec, radius: float, feet: float = 0.0, hands: list[tuple[Vec, float]] | None = None
 ) -> tuple[NDArray[np.float32], NDArray[np.uint32]]:
-    """Screen copy that keeps the head sharp and simplifies the rest. So does what lies below `feet`."""
+    """Screen copy that keeps the head sharp and simplifies the rest. What lies below `feet`
+    and around each of the `hands` (middle and radius) stays sharp as well."""
     near = (np.linalg.norm(mesh.vertices - centre, axis=1) < radius)[mesh.faces]
     # Both parts keep the faces between them, which hides the hairline gap that simplifying leaves.
     head_v, head_f = view_proxy(mesh.submesh(near.any(axis=1)), 600_000)
@@ -71,6 +72,12 @@ def focused_proxy(
     if low.any():
         parts.append(view_proxy(mesh.submesh(low.any(axis=1)), 200_000))
         rest &= ~low.all(axis=1)
+    for middle, reach in hands or []:
+        close = (np.linalg.norm(mesh.vertices - middle, axis=1) < reach)[mesh.faces]
+        mine = close.any(axis=1) & rest
+        if mine.any():
+            parts.append(view_proxy(mesh.submesh(mine), 200_000))
+            rest &= ~close.all(axis=1)
     parts.append(view_proxy(mesh.submesh(rest), 350_000))
     starts = np.cumsum([0, *(len(v) for v, _ in parts[:-1])])
     faces = [f + np.uint32(start) for (_, f), start in zip(parts, starts, strict=True)]

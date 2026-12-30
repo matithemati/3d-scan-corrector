@@ -10,6 +10,7 @@ dependencies = [
   "pydantic>=2.14",
   "keyring>=25.7",
   "anthropic>=2.25,<3",
+  "httpx>=0.28",
   # mesh core
   "numpy>=2.2",
   "scipy>=1.15",
@@ -35,7 +36,7 @@ dependencies = [
 scan-engine = "scan_engine.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "httpx>=0.28"]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
 
 [build-system]
 requires = ["hatchling"]

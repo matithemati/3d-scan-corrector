@@ -287,6 +287,13 @@ def test_horns_that_no_photo_shows_are_removed():
 # ---- in a project
 
 
+def test_settings_of_older_versions_are_understood():
+    for switch, source in ((True, "local"), (False, "scan")):
+        old = RebuildSettings.model_validate({"hair": 1.0, "shoes": switch})
+        assert old.shoes == source and old.hands == "scan" and not old.sends
+    assert not RebuildSettings(hair=0, hair_from="meshy", shoes="scan").sends
+
+
 def test_corrections_start_from_the_rebuilt_model(tmp_path):
     store = Store.create(tmp_path / "a.scanproj")
     put_merged(store, ball())
@@ -333,7 +340,7 @@ def test_rebuilding_keeps_corrections_and_can_be_undone(tmp_path, monkeypatch):
     ctx = tasks.Context(store, lambda *_: None)
     mesh = syn.body_scan(step=5.0)
 
-    def ask(hair, shoes=False):
+    def ask(hair, shoes="scan"):
         tasks.rebuild(RebuildRequest(kind="rebuild", settings=RebuildSettings(hair=hair, shoes=shoes)), ctx)
 
     with pytest.raises(tasks.UserError, match="Merge the scans first"):
@@ -385,7 +392,7 @@ def test_rebuilding_keeps_corrections_and_can_be_undone(tmp_path, monkeypatch):
     assert store.photos()[0].match.merged_revision == store.current()[1]
 
     with pytest.raises(tasks.UserError, match="shoes"):
-        ask(1, shoes=True)
+        ask(1, shoes="local")
     assert store.rebuilt() == second  # a failure changes nothing
     ask(0)
     assert store.rebuilt() is None and store.base() == ("merged", "abc")

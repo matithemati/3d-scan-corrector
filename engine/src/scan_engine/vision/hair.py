@@ -87,8 +87,12 @@ def comb(
     neck: Vec,
     strength: float = 1.0,
     progress: Callable[[float, str], None] = lambda *_: None,
+    model: Renderer | None = None,
 ) -> Combed:
-    """Raises the strands of the hair. `rays` is a renderer of `mesh`."""
+    """Raises the strands of the hair. `rays` is a renderer of `mesh`.
+
+    `model` shows another model of the same head, whose locks are used where it has any.
+    """
     progress(0.0, "Finding the hair")
     near = (np.linalg.norm(mesh.vertices - head, axis=1) < REACH_MM)[mesh.faces].all(axis=1)
     part, _ = _cut(mesh, near)
@@ -175,6 +179,9 @@ def comb(
         lines -= grown.blur(lines, 1.2 * width)
         even = np.sqrt(np.maximum(grown.blur(lines**2, 3 * width), 1e-12))
         height += high * np.clip(lines / even, -2.2, 2.2)
+    if model is not None:
+        locks, there = _borrowed(model, part.vertices, normal, grown)
+        height += there * (locks - height)
     height = np.clip(strength * height, -MOST_MM, MOST_MM) * edge
 
     progress(0.85, "Checking the surface")
@@ -182,6 +189,23 @@ def comb(
     vertices = mesh.vertices.copy()
     vertices[used] = moved
     return Combed(Mesh(vertices, mesh.faces), area, float((size * edge * (known > 0.3)).sum() / area))
+
+
+REACH = 14.0  # mm; the other model's hair may lie this far from the scan's
+BROAD_MM = 7.0  # wider shapes than this stay as scanned
+
+
+def _borrowed(model: Renderer, points: Vec, normals: Vec, grown: _Grown) -> tuple[Vec, Vec]:
+    """Height of the other model's locks, and where (0-1) it has some."""
+    far, facing, _ = model.shoot(points + REACH * normals, -normals)
+    gap: Vec = REACH - far.astype(np.float64)
+    seen = np.isfinite(gap) & (np.abs(gap) < REACH) & ((facing * normals).sum(axis=1) > 0.3)
+    gap = np.where(seen, gap, 0)
+    share = np.maximum(grown.blur(seen.astype(float), BROAD_MM), 1e-3)
+    fine = (gap - grown.blur(gap, BROAD_MM) / share) * seen
+    # Next to an edge the average says little, and a cliff isn't a lock.
+    there = np.clip((grown.blur(seen.astype(float), 1.5) - 0.6) / 0.35, 0, 1)
+    return np.clip(grown.blur(fine, 0.4), -MOST_MM, MOST_MM), there
 
 
 def _cut(mesh: Mesh, faces: NDArray[np.bool_]) -> tuple[Mesh, NDArray[np.int64]]:

@@ -46,7 +46,7 @@ from ..geometry.mesh import Mesh
 VERSION = 1
 SUFFIX = ".scanproj"
 VIEW_MAGIC = b"SCNV"
-_REVISION = re.compile(r"^(raw|clean|view|before|thickness|colours|shoes)-([0-9a-f]+)\.(npz|bin)$")
+_REVISION = re.compile(r"^(raw|clean|view|before|thickness|colours|shoes|hands)-([0-9a-f]+)\.(npz|bin)$")
 
 
 def beside(target: Path) -> Path:
@@ -220,7 +220,7 @@ class Store:
         if role == "rebuilt":
             rebuilt = self.rebuilt()
             if rebuilt is None:
-                raise ProjectError("Hair and shoes are as scanned.")
+                raise ProjectError("Hair, shoes and hands are as scanned.")
             return self.path / role / f"{kind}-{rebuilt.revision}.{extension}"
         if role == "refined":
             refined = self.refined()
@@ -307,9 +307,21 @@ class Store:
 
     def shoes(self) -> dict[str, NDArray[np.generic]] | None:
         rebuilt = self.rebuilt()
-        if rebuilt is None or not rebuilt.settings.shoes:
+        if rebuilt is None or rebuilt.settings.shoes == "scan":
             return None
         with np.load(self._current("rebuilt", "shoes", "npz"), allow_pickle=False) as data:
+            return {name: data[name] for name in data.files}
+
+    def save_hands(self, revision: str, arrays: dict[str, NDArray[np.generic]]) -> None:
+        """Where the skin of the new hands is, for colouring them."""
+        (self.path / "rebuilt").mkdir(exist_ok=True)
+        np.savez_compressed(self.path / "rebuilt" / f"hands-{revision}.npz", **arrays)  # type: ignore[arg-type]
+
+    def hands(self) -> dict[str, NDArray[np.generic]] | None:
+        rebuilt = self.rebuilt()
+        if rebuilt is None or not rebuilt.hands:
+            return None
+        with np.load(self._current("rebuilt", "hands", "npz"), allow_pickle=False) as data:
             return {name: data[name] for name in data.files}
 
     def save_exported(self, exported: ExportedModel) -> None:

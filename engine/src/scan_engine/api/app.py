@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 
 from .. import __version__
-from ..ai.keys import KeyProblem, checked, key_store
+from ..ai.keys import MESHY_USER, KeyProblem, checked, checked_meshy, key_store
 from ..jobs.manager import JobManager
 from ..project.store import ProjectError, Store
 from .schemas import (
@@ -23,10 +23,12 @@ from .schemas import (
     JobRequest,
     JobStatus,
     KeyStatus,
+    MeshyBalance,
     Model,
     OpenProjectRequest,
     PhotoTags,
     Project,
+    RebuildRequest,
     RefineRequest,
     Role,
     SaveKeyRequest,
@@ -37,6 +39,7 @@ from .schemas import (
 def create_app(token: str, origins: list[str] | None = None) -> FastAPI:
     jobs = JobManager()
     keys = key_store()
+    meshy_keys = key_store(MESHY_USER)
     opened: list[Store] = []  # the one open project, if any
 
     def store() -> Store:
@@ -193,6 +196,48 @@ def create_app(token: str, origins: list[str] | None = None) -> FastAPI:
             raise HTTPException(400, str(e)) from None
         return KeyStatus(saved=True)
 
+    def saved_meshy_key() -> str:
+        try:
+            key = meshy_keys.get()
+        except KeyProblem as e:
+            raise HTTPException(400, str(e)) from None
+        if key is None:
+            raise HTTPException(400, "Add your Meshy API key in the settings first.")
+        return key
+
+    @app.get("/meshy/key", operation_id="getMeshyKey")
+    def meshy_key_status() -> KeyStatus:
+        try:
+            return KeyStatus(saved=meshy_keys.get() is not None)
+        except KeyProblem as e:
+            raise HTTPException(400, str(e)) from None
+
+    @app.put("/meshy/key", operation_id="saveMeshyKey")
+    def save_meshy_key(request: SaveKeyRequest) -> KeyStatus:
+        try:
+            meshy_keys.save(checked_meshy(request.key))
+        except KeyProblem as e:
+            raise HTTPException(400, str(e)) from None
+        return KeyStatus(saved=True)
+
+    @app.delete("/meshy/key", operation_id="removeMeshyKey")
+    def remove_meshy_key() -> KeyStatus:
+        try:
+            meshy_keys.delete()
+        except KeyProblem as e:
+            raise HTTPException(400, str(e)) from None
+        return KeyStatus(saved=False)
+
+    @app.get("/meshy/balance", operation_id="getMeshyBalance")
+    def meshy_balance() -> MeshyBalance:
+        """Asks Meshy how many credits are left, which also shows that the key works. Costs nothing."""
+        from ..ai.meshy import Meshy, MeshyError
+
+        try:
+            return MeshyBalance(credits=Meshy(saved_meshy_key()).balance())
+        except MeshyError as e:
+            raise HTTPException(400, str(e)) from None
+
     @app.get("/project/refinement/estimate", operation_id="estimateRefinement")
     def estimate(model: ClaudeModel, passes: int = Query(ge=1, le=5), fallback: bool = True) -> Estimate:
         from ..ai.refine import cost, taking_part
@@ -209,6 +254,10 @@ def create_app(token: str, origins: list[str] | None = None) -> FastAPI:
         secret = None
         if isinstance(request, RefineRequest):
             secret = saved_key()
+        if isinstance(request, RebuildRequest) and request.settings.sends:
+            if not request.may_send:
+                raise HTTPException(400, "Agree to sending the pictures to Meshy first.")
+            secret = saved_meshy_key()
         return jobs.start(request.kind, store().path, request, secret)
 
     @app.get("/jobs/{job_id}", operation_id="getJob")

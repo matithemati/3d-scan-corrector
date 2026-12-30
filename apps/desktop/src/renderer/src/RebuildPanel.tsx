@@ -2,6 +2,7 @@ import type { Project, RebuildSettings } from "@scan/api-types";
 import { useState } from "react";
 import { fromEngine, num, t, type Text } from "../../i18n";
 import { currentModel, type CurrentModel, paintable } from "./geometry";
+import { mostCredits, needsPhotos } from "./parts";
 import { useMatching } from "./Photos";
 import { Progress } from "./Progress";
 import { cancel, rebuild, useStore } from "./store";
@@ -13,7 +14,22 @@ const HAIR: { value: number; name: Text }[] = [
   { value: 1, name: "Clear strands" },
   { value: 1.6, name: "Deep strands, for miniatures" },
 ];
-const SCANNED: RebuildSettings = { hair: 0, shoes: false };
+type Source = RebuildSettings["hands"];
+const SOURCES: { value: Source; name: Text }[] = [
+  { value: "scan", name: "As scanned" },
+  { value: "local", name: "Made on this computer, free" },
+  { value: "meshy", name: "From Meshy, for credits" },
+];
+const SCANNED: RebuildSettings = { hair: 0, hair_from: "local", shoes: "scan", hands: "scan" };
+const FIRST: RebuildSettings = { hair: 1, hair_from: "local", shoes: "local", hands: "local" };
+
+function made(s: RebuildSettings): string {
+  const parts: Text[] = [];
+  if (s.hair) parts.push("hair");
+  if (s.shoes !== "scan") parts.push("shoes");
+  if (s.hands !== "scan") parts.push("hands");
+  return parts.map((p) => t(p)).join(", ");
+}
 
 export function useRebuilding() {
   const job = useStore((s) => s.jobs.rebuild);
@@ -29,25 +45,21 @@ export function RebuildCard({ project }: { project: Project }) {
   const open = () =>
     useStore.setState((s) => ({ shown: "merged", task: "rebuild", look: s.look === "photo" ? "clay" : s.look }));
   return (
-    <section aria-label={t("Hair and shoes")} className={task === "rebuild" ? "shown" : ""}>
-      <h2>{t("Hair and shoes")}</h2>
+    <section aria-label={t("Hair, shoes and hands")} className={task === "rebuild" ? "shown" : ""}>
+      <h2>{t("Hair, shoes and hands")}</h2>
       {busy ? (
-        <Progress job={job!} label={t("Hair and shoes")} onCancel={() => cancel("rebuild")} />
+        <Progress job={job!} label={t("Hair, shoes and hands")} onCancel={() => cancel("rebuild")} />
       ) : (
         <p className="hint">
-          {!rebuilt
-            ? t("Optional. Gives the hair strands and makes the shoes anew, as in your photos.")
-            : rebuilt.settings.hair && rebuilt.settings.shoes
-              ? t("Hair and shoes are made from your photos.")
-              : rebuilt.settings.hair
-                ? t("The hair is made from your photos.")
-                : t("The shoes are made from your photos.")}
+          {rebuilt
+            ? t("Made anew: {parts}.", { parts: made(rebuilt.settings) })
+            : t("Optional. Makes the hair, shoes and hands anew, because scanners blur them.")}
         </p>
       )}
       {task !== "rebuild" && (
         <div className="row">
           <button className="quiet" onClick={open}>
-            {rebuilt ? t("Show hair and shoes") : t("Improve hair and shoes")}
+            {rebuilt ? t("Show the new parts") : t("Improve hair, shoes and hands")}
           </button>
         </div>
       )}
@@ -57,34 +69,42 @@ export function RebuildCard({ project }: { project: Project }) {
 
 export function RebuildStage({ project, current }: { project: Project; current: CurrentModel }) {
   const applied = project.rebuilt?.settings ?? SCANNED;
-  // Someone who opens this for the first time most likely wants both.
-  const [wanted, setWanted] = useState<RebuildSettings>(project.rebuilt?.settings ?? { hair: 1, shoes: true });
+  // Someone who opens this for the first time most likely wants everything that is free.
+  const [wanted, setWanted] = useState<RebuildSettings>(project.rebuilt?.settings ?? FIRST);
+  const [agreed, setAgreed] = useState(false);
+  const hasMeshyKey = useStore((s) => s.hasMeshyKey);
   const job = useStore((s) => s.jobs.rebuild);
   const refining = useStore((s) => s.jobs.refine?.state === "running" || s.jobs.refine?.state === "queued");
   const matching = useMatching();
   const busy = useRebuilding();
   const usable = paintable(project, current.revision);
-  const off = !wanted.hair && !wanted.shoes;
-  const same = wanted.hair === applied.hair && wanted.shoes === applied.shoes;
+  const off = !made(wanted);
+  const same = (Object.keys(SCANNED) as (keyof RebuildSettings)[]).every((k) => wanted[k] === applied[k]);
+  const credits = mostCredits(wanted);
+  const missing = needsPhotos(wanted) && usable.length === 0;
+  const change = (part: Partial<RebuildSettings>) => {
+    setWanted({ ...wanted, ...part });
+    setAgreed(false); // a yes holds only for what it was given for
+  };
   const { rebuilt, merged } = project;
   return (
     <>
       <main>
         <Viewer
           {...currentModel(project)!}
-          label={t("3D view of hair and shoes")}
+          label={t("3D view of hair, shoes and hands")}
           name={t("Now")}
           other={rebuilt ? { model: "merged", revision: merged!.revision, name: t("Scanned model"), side: "left" } : undefined}
           startAtHead
         />
       </main>
-      <aside aria-label={t("Hair and shoes")}>
-        <section aria-label={t("Hair and shoes from the photos")}>
-          <h2>{t("Hair and shoes from the photos")}</h2>
+      <aside aria-label={t("Hair, shoes and hands")}>
+        <section aria-label={t("Choose what to make anew")}>
+          <h2>{t("Choose what to make anew")}</h2>
           <p className="hint">
-            {t("Scanners blur hair and shoes. This computer reads their details from your photos and shapes them on the model. Nothing is sent anywhere.")}
+            {t("Choose for each part whether it stays as scanned, is made on this computer, or comes from Meshy, a paid online service.")}
           </p>
-          {usable.length === 0 && (
+          {missing && (
             <p className="warning">
               {project.photos.length === 0
                 ? t("Add photos of the person first.")
@@ -94,7 +114,7 @@ export function RebuildStage({ project, current }: { project: Project; current: 
           <fieldset disabled={busy}>
             <label>
               {t("Hair")}
-              <select value={wanted.hair} onChange={(e) => setWanted({ ...wanted, hair: Number(e.target.value) })}>
+              <select value={wanted.hair} onChange={(e) => change({ hair: Number(e.target.value) })}>
                 {HAIR.map((h) => (
                   <option key={h.value} value={h.value}>
                     {t(h.name)}
@@ -102,25 +122,67 @@ export function RebuildStage({ project, current }: { project: Project; current: 
                 ))}
               </select>
             </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={wanted.shoes}
-                onChange={(e) => setWanted({ ...wanted, shoes: e.target.checked })}
-              />
-              <span>
-                {t("Make the shoes anew")}
-                <small>{t("Replaces the scanned shoes with ones built from the photos. The trousers stay.")}</small>
-              </span>
-            </label>
+            {wanted.hair > 0 && (
+              <label>
+                {t("Strands of the hair")}
+                <select
+                  value={wanted.hair_from}
+                  onChange={(e) => change({ hair_from: e.target.value as RebuildSettings["hair_from"] })}
+                >
+                  {SOURCES.slice(1).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {t(o.name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {(["shoes", "hands"] as const).map((part) => (
+              <label key={part}>
+                {t(part === "shoes" ? "Shoes" : "Hands")}
+                <select value={wanted[part]} onChange={(e) => change({ [part]: e.target.value as Source })}>
+                  {SOURCES.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {t(o.name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <p className="hint">
+              {t("New hands keep the pose and size of the scanned ones. A hand in a pocket or behind the body stays as scanned.")}
+            </p>
+            {credits > 0 && (
+              <div role="group" className="stack" aria-label={t("Sending to Meshy")}>
+                <p className="warning">
+                  {t("Cut-outs of these parts leave this computer and go to Meshy. For hair that is the whole head with the face. Unless you object to it at Meshy, they may use what you send to train their models. The person in the photos has to agree.")}
+                </p>
+                <p className="hint">
+                  {t("Costs up to {credits} credits. A part that was paid for is kept in the project and is free when made again.", { credits: num(credits) })}
+                </p>
+                {hasMeshyKey ? (
+                  <label className="check">
+                    <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+                    <span>{t("Send the cut-outs to Meshy this time")}</span>
+                  </label>
+                ) : (
+                  <button type="button" onClick={() => useStore.setState({ settingsOpen: true })}>
+                    {t("Add your Meshy key")}
+                  </button>
+                )}
+              </div>
+            )}
           </fieldset>
           {busy ? (
-            <Progress job={job!} label={t("Hair and shoes")} onCancel={() => cancel("rebuild")} />
+            <Progress job={job!} label={t("Hair, shoes and hands")} onCancel={() => cancel("rebuild")} />
           ) : (
             <div className="row">
               <button
-                disabled={same || (!off && usable.length === 0) || matching || refining}
-                onClick={() => void rebuild(wanted)}
+                disabled={same || missing || matching || refining || (credits > 0 && !(agreed && hasMeshyKey))}
+                onClick={() => {
+                  setAgreed(false);
+                  void rebuild(wanted, credits > 0 && agreed);
+                }}
               >
                 {off && rebuilt ? t("Return to the scan") : t("Apply")}
               </button>
@@ -136,7 +198,7 @@ export function RebuildStage({ project, current }: { project: Project; current: 
                 {fromEngine(n)}
               </p>
             ))}
-          <p className="hint">{t("Takes about a minute or two. Your corrections are kept and applied to the new shape.")}</p>
+          <p className="hint">{t("Takes a few minutes. Your corrections are kept and applied to the new shape.")}</p>
         </section>
         {rebuilt && !busy && (
           <section aria-label={t("Result")}>
@@ -150,7 +212,13 @@ export function RebuildStage({ project, current }: { project: Project; current: 
             {rebuilt.hair_seen !== null && (
               <p className="hint">{t("Where no photo shows the hair, its strands go on from their surroundings.")}</p>
             )}
-            {rebuilt.settings.shoes && (
+            {rebuilt.credits > 0 && (
+              <dl>
+                <dt>{t("Credits used at Meshy")}</dt>
+                <dd>{num(rebuilt.credits)}</dd>
+              </dl>
+            )}
+            {rebuilt.settings.shoes !== "scan" && (
               <p className="hint">
                 {t("What no photo shows of the shoes is taken from the other shoe or from an ordinary one. Sharp close-ups of the shoes give more detail.")}
               </p>

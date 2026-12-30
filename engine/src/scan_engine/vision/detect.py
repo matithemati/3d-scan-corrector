@@ -1,4 +1,4 @@
-"""Face landmarks and person segmentation, for photos and for clay renders alike (MediaPipe, local)."""
+"""Landmarks of faces and hands and person segmentation, for photos and clay renders (MediaPipe, local)."""
 
 from __future__ import annotations
 
@@ -44,6 +44,21 @@ def _landmarker() -> Any:
 
 
 @cache
+def _hand_landmarker() -> Any:
+    from mediapipe.tasks.python import BaseOptions, vision
+
+    data = (models_dir() / "hand_landmarker.task").read_bytes()
+    return vision.HandLandmarker.create_from_options(
+        vision.HandLandmarkerOptions(
+            base_options=BaseOptions(model_asset_buffer=data),
+            num_hands=2,
+            min_hand_detection_confidence=0.3,
+            min_hand_presence_confidence=0.3,
+        )
+    )
+
+
+@cache
 def _segmenter() -> Any:
     from mediapipe.tasks.python import BaseOptions, vision
 
@@ -73,6 +88,26 @@ def detect_face(
         return None
     pts = np.array([[p.x * (x1 - x0) + x0, p.y * (y1 - y0) + y0] for p in res.face_landmarks[0]])
     return FaceDetection(pts, np.array(res.facial_transformation_matrixes[0]), (x0, y0, x1, y1))
+
+
+@dataclass(slots=True)
+class HandDetection:
+    points: NDArray[np.float64]  # (21, 2) pixels: the wrist, then four joints for each finger from the thumb
+    left: bool  # the person's left hand
+    score: float
+
+
+def detect_hands(rgb: NDArray[np.uint8]) -> list[HandDetection]:
+    h, w = rgb.shape[:2]
+    res = _hand_landmarker().detect(_mp_image(rgb))
+    return [
+        HandDetection(
+            np.array([[p.x * w, p.y * h] for p in points]),
+            kind[0].category_name == "Left",
+            float(kind[0].score),
+        )
+        for points, kind in zip(res.hand_landmarks, res.handedness, strict=True)
+    ]
 
 
 def steady_landmarks(

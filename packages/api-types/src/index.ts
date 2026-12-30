@@ -28,6 +28,7 @@ export type Touch = Schemas["Touch-Output"];
 export type Texture = Schemas["Texture"];
 export type Estimate = Schemas["Estimate"];
 export type KeyStatus = Schemas["KeyStatus"];
+export type MeshyBalance = Schemas["MeshyBalance"];
 export type ClaudeModel = Schemas["TestKeyRequest"]["model"];
 export type Role = Scan["role"];
 /** Everything that can be shown in the viewer. */

@@ -461,6 +461,95 @@
         }
       }
     },
+    "/meshy/key": {
+      "get": {
+        "summary": "Meshy Key Status",
+        "operationId": "getMeshyKey",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Save Meshy Key",
+        "operationId": "saveMeshyKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove Meshy Key",
+        "operationId": "removeMeshyKey",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meshy/balance": {
+      "get": {
+        "summary": "Meshy Balance",
+        "description": "Asks Meshy how many credits are left, which also shows that the key works. Costs nothing.",
+        "operationId": "getMeshyBalance",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeshyBalance"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/project/refinement/estimate": {
       "get": {
         "summary": "Estimate",
@@ -2062,6 +2151,20 @@
         ],
         "title": "MergedModel"
       },
+      "MeshyBalance": {
+        "properties": {
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "credits"
+        ],
+        "title": "MeshyBalance"
+      },
       "OpenProjectRequest": {
         "properties": {
           "path": {
@@ -2648,6 +2751,11 @@
           },
           "settings": {
             "$ref": "#/components/schemas/RebuildSettings-Input"
+          },
+          "may_send": {
+            "type": "boolean",
+            "title": "May Send",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -2657,7 +2765,7 @@
           "settings"
         ],
         "title": "RebuildRequest",
-        "description": "Makes hair and shoes from the photos. With both switched off, they are as scanned again."
+        "description": "Makes hair, shoes and hands anew. With all switched off, they are as scanned again."
       },
       "RebuildSettings-Input": {
         "properties": {
@@ -2668,10 +2776,34 @@
             "title": "Hair",
             "default": 1.0
           },
+          "hair_from": {
+            "type": "string",
+            "enum": [
+              "local",
+              "meshy"
+            ],
+            "title": "Hair From",
+            "default": "local"
+          },
           "shoes": {
-            "type": "boolean",
+            "type": "string",
+            "enum": [
+              "scan",
+              "local",
+              "meshy"
+            ],
             "title": "Shoes",
-            "default": true
+            "default": "local"
+          },
+          "hands": {
+            "type": "string",
+            "enum": [
+              "scan",
+              "local",
+              "meshy"
+            ],
+            "title": "Hands",
+            "default": "scan"
           }
         },
         "additionalProperties": false,
@@ -2687,17 +2819,43 @@
             "title": "Hair",
             "default": 1.0
           },
+          "hair_from": {
+            "type": "string",
+            "enum": [
+              "local",
+              "meshy"
+            ],
+            "title": "Hair From",
+            "default": "local"
+          },
           "shoes": {
-            "type": "boolean",
+            "type": "string",
+            "enum": [
+              "scan",
+              "local",
+              "meshy"
+            ],
             "title": "Shoes",
-            "default": true
+            "default": "local"
+          },
+          "hands": {
+            "type": "string",
+            "enum": [
+              "scan",
+              "local",
+              "meshy"
+            ],
+            "title": "Hands",
+            "default": "scan"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "hair",
-          "shoes"
+          "hair_from",
+          "shoes",
+          "hands"
         ],
         "title": "RebuildSettings"
       },
@@ -2732,6 +2890,23 @@
             ],
             "title": "Hair Seen"
           },
+          "hands": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "left",
+                "right"
+              ]
+            },
+            "type": "array",
+            "title": "Hands",
+            "default": []
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits",
+            "default": 0
+          },
           "triangles": {
             "type": "integer",
             "title": "Triangles"
@@ -2762,11 +2937,13 @@
           "settings",
           "photos",
           "hair_seen",
+          "hands",
+          "credits",
           "triangles",
           "size"
         ],
         "title": "Rebuilt",
-        "description": "The merged model with hair and shoes made from the photos. Corrections are applied on top of it."
+        "description": "The merged model with hair, shoes and hands made anew. Corrections are applied on top of it."
       },
       "RefinePass": {
         "properties": {

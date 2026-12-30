@@ -209,6 +209,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/meshy/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meshy Key Status */
+        get: operations["getMeshyKey"];
+        /** Save Meshy Key */
+        put: operations["saveMeshyKey"];
+        post?: never;
+        /** Remove Meshy Key */
+        delete: operations["removeMeshyKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meshy/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Meshy Balance
+         * @description Asks Meshy how many credits are left, which also shows that the key works. Costs nothing.
+         */
+        get: operations["getMeshyBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/project/refinement/estimate": {
         parameters: {
             query?: never;
@@ -826,6 +865,11 @@ export interface components {
             /** Crossings Fixed */
             crossings_fixed: number;
         };
+        /** MeshyBalance */
+        MeshyBalance: {
+            /** Credits */
+            credits: number;
+        };
         /** OpenProjectRequest */
         OpenProjectRequest: {
             /** Path */
@@ -1012,7 +1056,7 @@ export interface components {
         };
         /**
          * RebuildRequest
-         * @description Makes hair and shoes from the photos. With both switched off, they are as scanned again.
+         * @description Makes hair, shoes and hands anew. With all switched off, they are as scanned again.
          */
         RebuildRequest: {
             /**
@@ -1021,6 +1065,11 @@ export interface components {
              */
             kind: "rebuild";
             settings: components["schemas"]["RebuildSettings-Input"];
+            /**
+             * May Send
+             * @default false
+             */
+            may_send: boolean;
         };
         /** RebuildSettings */
         "RebuildSettings-Input": {
@@ -1030,10 +1079,23 @@ export interface components {
              */
             hair: number;
             /**
-             * Shoes
-             * @default true
+             * Hair From
+             * @default local
+             * @enum {string}
              */
-            shoes: boolean;
+            hair_from: "local" | "meshy";
+            /**
+             * Shoes
+             * @default local
+             * @enum {string}
+             */
+            shoes: "scan" | "local" | "meshy";
+            /**
+             * Hands
+             * @default scan
+             * @enum {string}
+             */
+            hands: "scan" | "local" | "meshy";
         };
         /** RebuildSettings */
         "RebuildSettings-Output": {
@@ -1043,14 +1105,27 @@ export interface components {
              */
             hair: number;
             /**
-             * Shoes
-             * @default true
+             * Hair From
+             * @default local
+             * @enum {string}
              */
-            shoes: boolean;
+            hair_from: "local" | "meshy";
+            /**
+             * Shoes
+             * @default local
+             * @enum {string}
+             */
+            shoes: "scan" | "local" | "meshy";
+            /**
+             * Hands
+             * @default scan
+             * @enum {string}
+             */
+            hands: "scan" | "local" | "meshy";
         };
         /**
          * Rebuilt
-         * @description The merged model with hair and shoes made from the photos. Corrections are applied on top of it.
+         * @description The merged model with hair, shoes and hands made anew. Corrections are applied on top of it.
          */
         Rebuilt: {
             /** Merged Revision */
@@ -1062,6 +1137,16 @@ export interface components {
             photos: string[];
             /** Hair Seen */
             hair_seen: number | null;
+            /**
+             * Hands
+             * @default []
+             */
+            hands: ("left" | "right")[];
+            /**
+             * Credits
+             * @default 0
+             */
+            credits: number;
             /** Triangles */
             triangles: number;
             /** Size */
@@ -1735,6 +1820,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getMeshyKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyStatus"];
+                };
+            };
+        };
+    };
+    saveMeshyKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeMeshyKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyStatus"];
+                };
+            };
+        };
+    };
+    getMeshyBalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeshyBalance"];
                 };
             };
         };

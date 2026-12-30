@@ -88,10 +88,11 @@ def _photos() -> None:
 
 
 def _detect() -> None:
-    from .vision.detect import detect_face, segment
+    from .vision.detect import detect_face, detect_hands, segment
 
     blank = np.full((256, 256, 3), 255, dtype=np.uint8)
     assert detect_face(blank) is None
+    assert detect_hands(blank) == []
     assert segment(blank).shape == (256, 256, 6)
 
 

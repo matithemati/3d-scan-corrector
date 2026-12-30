@@ -9,7 +9,17 @@ from scan_engine.geometry.align import vertex_normals
 from scan_engine.geometry.mesh import Mesh
 from scan_engine.vision.camera import Pose, focal_px, looking
 from scan_engine.vision.detect import BACKGROUND, BODY_SKIN, CLOTHES, FACE_SKIN, HAIR
-from scan_engine.vision.paint import Painter, PaintError, Shot, _agreed, _materials, to_light, to_srgb
+from scan_engine.vision.paint import (
+    Arm,
+    Painter,
+    PaintError,
+    Shot,
+    _agreed,
+    _materials,
+    take_hands_out,
+    to_light,
+    to_srgb,
+)
 from scan_engine.vision.render import Renderer
 from tests.fixtures import synthetic as syn
 
@@ -121,6 +131,42 @@ def test_a_hand_in_another_posture_does_not_stay_on_the_clothes():
         1,
     ]  # only believed where nothing contradicts it, or on the face
     assert weights[1].tolist() == unseen.tolist()
+
+
+def test_hands_in_the_photos_only_give_their_colour():
+    shot = picture(0)
+    at = np.array([[0.0, 1000.0, 120.0]])
+    u, v = (round(x) for x in shot.head.project(at)[0])
+    shot.light[v - 20 : v + 20, u - 20 : u + 20] = SKIN
+    shot.labels[v - 20 : v + 20, u - 20 : u + 20] = BODY_SKIN
+    colour = take_hands_out([shot], at)
+    assert colour is not None and np.allclose(colour, SKIN, atol=0.01)
+    assert (shot.labels[v - 20 : v + 20, u - 20 : u + 20] == BACKGROUND).all()
+    assert (shot.labels == CLOTHES).any() and (shot.labels == FACE_SKIN).any()
+    # Without hands in the photos the face says what the skin is like.
+    face = take_hands_out([picture(0)], at)
+    assert face is not None and np.allclose(face, SKIN, atol=0.05)
+
+
+def test_a_sleeve_takes_its_colour_from_further_up_the_arm():
+    """The lower half of the shirt plays an arm that ends in the colour of the trousers in the photo."""
+    mesh, rays = body()
+    normals = vertex_normals(mesh)
+    shot = picture(0)
+    points = mesh.vertices[
+        (normals[:, 2] > 0.7) & (mesh.vertices[:, 1] > 1000) & (mesh.vertices[:, 1] < 1250)
+    ]
+    ways = normals[(normals[:, 2] > 0.7) & (mesh.vertices[:, 1] > 1000) & (mesh.vertices[:, 1] < 1250)]
+    rows = shot.head.project(np.array([[0.0, 1100.0, 100.0]]))[0, 1]
+    shown = shot.labels[int(rows) :] != BACKGROUND
+    shot.light[int(rows) :][shown] = TROUSERS
+    low = points[:, 1] < 1080
+    arm = Arm(points, ways, points[:, 1] - 1000)
+    wrong, _ = Painter(mesh, rays, [shot], HEAD, NECK).paint(points[low], ways[low])
+    right, known = Painter(mesh, rays, [shot], HEAD, NECK, arms=[arm]).paint(points[low], ways[low])
+    assert np.median(np.abs(wrong.astype(int) - to_srgb(np.array(SHIRT)))) > 60
+    assert np.median(np.abs(right.astype(int) - to_srgb(np.array(SHIRT)))) < 20
+    assert known.max() < 0.1  # reported as filled in
 
 
 def test_materials_stay_together_in_changing_light():

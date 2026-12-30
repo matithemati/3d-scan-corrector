@@ -38,7 +38,7 @@ export function MergeCard({ project }: { project: Project }) {
       )}
       {stale && !busy && <p className="warning">{t("The scans have changed since this was made.")}</p>}
       {stale && !busy && refined && <p className="warning">{t("Merging again removes all corrections and changes made by hand.")}</p>}
-      {stale && !busy && rebuilt && <p className="warning">{t("Merging again returns hair and shoes to how they were scanned.")}</p>}
+      {stale && !busy && rebuilt && <p className="warning">{t("Merging again returns hair, shoes and hands to how they were scanned.")}</p>}
       {busy && <Progress job={job!} label={t("Merged model")} onCancel={() => cancel("merged")} />}
       {job?.state === "failed" && <p className="error">{fromEngine(job.error ?? "")}</p>}
       {!busy && !task && (merged || ready) && (

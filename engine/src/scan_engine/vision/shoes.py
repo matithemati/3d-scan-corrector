@@ -112,7 +112,7 @@ def rebuild(
         shoe.sole = _sole_line(shoe, skin(shoe, 1.6), colour, sure)
     grid = skin(shoe, STEP_MM)
     colour, sure = _unfold(grid, glimpses)
-    relief = _settled(grid, _relief(grid, colour, sure), stands[0])
+    relief = settled(grid, _relief(grid, colour, sure), stands[0])
     return Worn(shoe, stands, grid, relief, _complete(colour, sure), sure, glimpses)
 
 
@@ -606,7 +606,7 @@ def _relief(grid: Skin, colour: Vec, sure: Vec) -> Vec:
     return np.asarray(height * np.clip((around - 0.03) / 0.05, 0, 1) * ends[:, None])
 
 
-def _settled(grid: Skin, relief: Vec, stand: Stand) -> Vec:
+def settled(grid: Skin, relief: Vec, stand: Stand) -> Vec:
     """Weakens the relief where the surface would run through itself."""
     from scipy.ndimage import binary_dilation, gaussian_filter
 

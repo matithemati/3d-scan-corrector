@@ -28,7 +28,7 @@ td:first-child { width: 36% }
 <h1>3D Scan Corrector</h1>
 <p class="lead">Instrukcja obsługi. Jak z dwóch skanów i kilku zdjęć zrobić czysty, zamknięty model osoby, gotowy do druku 3D.</p>
 <ol class="toc">
-<li><a href="#start">1. Zanim zaczniesz</a></li><li><a href="#instalacja">2. Instalacja</a></li><li><a href="#skany">3. Projekt i skany</a></li><li><a href="#polaczenie">4. Łączenie skanów</a></li><li><a href="#zdjecia">5. Zdjęcia</a></li><li><a href="#wlosy">6. Włosy i buty</a></li><li><a href="#claude">7. Poprawki z Claude’em</a></li><li><a href="#retusz">8. Retusz ręczny</a></li><li><a href="#kolory">9. Kolory ze zdjęć</a></li><li><a href="#eksport">10. Eksport</a></li><li><a href="#widok">11. Sterowanie widokiem</a></li><li><a href="#problemy">12. Gdy coś nie działa</a></li></ol>
+<li><a href="#start">1. Zanim zaczniesz</a></li><li><a href="#instalacja">2. Instalacja</a></li><li><a href="#skany">3. Projekt i skany</a></li><li><a href="#polaczenie">4. Łączenie skanów</a></li><li><a href="#zdjecia">5. Zdjęcia</a></li><li><a href="#wlosy">6. Włosy, buty i dłonie</a></li><li><a href="#claude">7. Poprawki z Claude’em</a></li><li><a href="#retusz">8. Retusz ręczny</a></li><li><a href="#kolory">9. Kolory ze zdjęć</a></li><li><a href="#eksport">10. Eksport</a></li><li><a href="#widok">11. Sterowanie widokiem</a></li><li><a href="#problemy">12. Gdy coś nie działa</a></li></ol>
 </div>
 
 <section id="start"><h2>1. Zanim zaczniesz</h2>
@@ -45,24 +45,24 @@ td:first-child { width: 36% }
 <table><tr><th>Krok</th><th>Co daje</th></tr>
 <tr><td>Skany</td><td>Model stoi prosto, bez podłogi i luźnych fragmentów</td></tr>
 <tr><td>Połączenie</td><td>Dokładna twarz na modelu ciała, jedna zamknięta powierzchnia</td></tr>
-<tr><td>Zdjęcia</td><td>Potrzebne do wszystkich następnych kroków</td></tr>
-<tr><td>Włosy i buty (opcjonalnie)</td><td>Pasma włosów i buty odtworzone ze zdjęć</td></tr>
+<tr><td>Zdjęcia</td><td>Potrzebne do większości następnych kroków</td></tr>
+<tr><td>Włosy, buty i dłonie (opcjonalnie)</td><td>Pasma włosów i buty odtworzone ze zdjęć, dłonie z palcami i paznokciami</td></tr>
 <tr><td>Poprawki (opcjonalnie)</td><td>Proporcje twarzy bliższe zdjęciom</td></tr>
 <tr><td>Kolory (opcjonalnie)</td><td>Kolory ze zdjęć na modelu</td></tr>
 <tr><td>Eksport</td><td>Plik do druku lub do innego programu 3D</td></tr></table>
 <p>Do samego druku wystarczą skany, połączenie i eksport.</p>
-<div class="note"><p><b>Co opuszcza komputer?</b> Tylko krok „Popraw z Claude’em” wysyła dane: głowę i ramiona ze zdjęć, bez tła, oraz obrazy modelu, do firmy Anthropic. Wszystko inne dzieje się na Twoim komputerze.</p></div>
+<div class="note"><p><b>Co opuszcza komputer?</b> „Popraw z Claude’em” wysyła do firmy Anthropic głowę i ramiona ze zdjęć, bez tła, oraz obrazy modelu. Jeśli wybierzesz Meshy jako źródło włosów, butów lub dłoni, wycinki tych części trafią do firmy Meshy. Wszystko inne dzieje się na Twoim komputerze.</p></div>
 </section>
 
 <section id="instalacja"><h2>2. Instalacja</h2>
 <p>Zalecane jest co najmniej 16 GB pamięci i kilka GB wolnego miejsca. Duży skan potrafi zająć do 8 GB pamięci. Aplikacja zawiera wszystko, czego potrzebuje.</p>
 <h3>Windows (64-bitowy, procesor Intel lub AMD)</h3>
-<ol><li>Uruchom plik <b>3D-Scan-Corrector-0.8.2-win-x64.exe</b>.</li>
+<ol><li>Uruchom plik <b>3D-Scan-Corrector-0.9.0-win-x64.exe</b>.</li>
 <li>Instalator nie ma płatnego podpisu, więc Windows może pokazać niebieskie okno. Jeśli plik pochodzi z Twojego repozytorium, kliknij „Więcej informacji”, a potem „Uruchom mimo to”.</li>
 <li>Przejdź przez instalator. Kopiowanie plików może potrwać kilka minut.</li>
 <li>Otwórz aplikację z menu Start.</li></ol>
 <h3>Mac (Apple Silicon: M1 lub nowszy)</h3>
-<ol><li>Otwórz plik <b>3D-Scan-Corrector-0.8.2-mac-arm64.dmg</b> i przeciągnij aplikację do folderu Applications.</li>
+<ol><li>Otwórz plik <b>3D-Scan-Corrector-0.9.0-mac-arm64.dmg</b> i przeciągnij aplikację do folderu Applications.</li>
 <li>Otwórz aplikację. Jeśli macOS ją zablokuje, wejdź w Ustawienia systemowe, dział Prywatność i ochrona, i kliknij „Otwórz mimo to”.</li></ol>
 <p>Pierwsze uruchomienie może potrwać do minuty. Aplikacja jest gotowa, gdy w prawym górnym rogu pojawi się „Silnik 3D gotowy”.</p>
 <figure><img src="obrazy/01-start.png" alt=""><figcaption>Ekran po uruchomieniu. Język (polski lub angielski) zmienisz w Ustawieniach.</figcaption></figure>
@@ -84,7 +84,7 @@ td:first-child { width: 36% }
 <li>Obejrzyj brzeg twarzy z kilku stron. Przejście powinno być gładkie.</li></ol>
 <figure><img src="obrazy/03-polaczenie.png" alt=""><figcaption>Miejsce połączenia. Suwakiem „Obszar wzięty ze skanu twarzy” zmienisz jego wielkość.</figcaption></figure>
 <p><b>Jeśli twarz jest przekrzywiona lub przesunięta,</b> kliknij <b class="ui">Umieść pinezki ręcznie</b> i wskaż te same miejsca na obu skanach. Strony lewa i prawa są liczone od strony skanowanej osoby.</p>
-<div class="note"><p>Ponowne połączenie skanów usuwa poprawki, zmiany ręczne oraz nowe włosy i buty. Dlatego połącz skany, zanim zaczniesz poprawiać.</p></div>
+<div class="note"><p>Ponowne połączenie skanów usuwa poprawki, zmiany ręczne oraz nowe włosy, buty i dłonie. Dlatego połącz skany, zanim zaczniesz poprawiać.</p></div>
 </section>
 
 <section id="zdjecia"><h2>5. Zdjęcia</h2>
@@ -100,18 +100,26 @@ td:first-child { width: 36% }
 <p>Ręce i ubranie rzadko pokrywają się dokładnie, bo na zdjęciu stoi się inaczej niż podczas skanowania.</p>
 </section>
 
-<section id="wlosy"><h2>6. Włosy i buty</h2>
-<p>Skanery zamazują włosy i buty. Ten krok odczytuje ich szczegóły ze zdjęć i kształtuje je na modelu. Nic nie kosztuje i niczego nie wysyła.</p>
-<ol><li>Kliknij <b class="ui">Popraw włosy i buty</b>.</li>
+<section id="wlosy"><h2>6. Włosy, buty i dłonie</h2>
+<p>Skanery zamazują włosy, buty i palce. Ten krok robi je na nowo: włosy i buty według zdjęć, a dłonie według ułożenia ze skanu. Dla każdej części wybierasz źródło. Praca na tym komputerze nic nie kosztuje i niczego nie wysyła.</p>
+<ol><li>Kliknij <b class="ui">Popraw włosy, buty i dłonie</b>.</li>
 <li>Wybierz, jak wyraźne mają być pasma. Do miniatur służą „Głębokie pasma”, bo małe wydruki gubią drobne linie.</li>
-<li>Zaznacz „Zrób buty na nowo”, jeśli buty też mają być odtworzone.</li>
-<li>Kliknij <b class="ui">Zastosuj</b> i poczekaj około dwóch minut.</li>
+<li>Dla pasm, butów i dłoni wybierz „Zrobione na tym komputerze”, „Z Meshy” albo „Jak w skanie”.</li>
+<li>Kliknij <b class="ui">Zastosuj</b> i poczekaj kilka minut.</li>
 <li>Kliknij <b class="ui">Porównaj: model ze skanu</b>, aby zobaczyć różnicę.</li></ol>
-<figure><img src="obrazy/05-wlosy-buty.png" alt=""><figcaption>Ustawienia włosów i butów.</figcaption></figure>
-<ul><li><b>Cofnięcie:</b> wybierz włosy „Jak w skanie”, odznacz buty i kliknij <b class="ui">Wróć do skanu</b>.</li>
+<figure><img src="obrazy/05-wlosy-buty.png" alt=""><figcaption>Każda część ma własne źródło. Tu dłonie mają pochodzić z Meshy, więc aplikacja pokazuje, co wyśle i ile to kosztuje.</figcaption></figure>
+<ul><li><b>Cofnięcie:</b> wybierz „Jak w skanie” dla każdej części i kliknij <b class="ui">Wróć do skanu</b>.</li>
 <li><b>Wcześniejsze poprawki zostają</b> i są nakładane na nowy kształt.</li>
 <li><b>Czego nie widać na zdjęciach, jest częściowo zgadywane:</b> pasma przedłuża się z otoczenia, a but uzupełnia według drugiego buta albo typowego buta.</li>
-<li>Buty muszą stać na skanie osobno. Sandały, szpilki i wysokie buty nie były sprawdzane.</li></ul>
+<li>Buty muszą stać na skanie osobno. Sandały, szpilki i wysokie buty nie były sprawdzane.</li>
+<li><b>Dłonie</b> zachowują ułożenie i wielkość ze skanu, a palce i paznokcie mają typowy kształt. Dłoń w kieszeni, za ciałem lub mocno zlana z ubraniem zostaje jak w skanie, a aplikacja o tym informuje.</li>
+<li>Do samych dłoni robionych na tym komputerze nie potrzeba zdjęć. Po nałożeniu kolorów nowe dłonie mają jednolity kolor skóry ze zdjęć.</li></ul>
+<h3>Części z Meshy</h3>
+<p>Meshy to płatna usługa internetowa, która tworzy modele 3D ze zdjęć. Potrzebujesz konta z planem Pro lub wyższym i własnego klucza API, który utworzysz na meshy.ai i wkleisz w <b class="ui">Ustawieniach</b>.</p>
+<ul><li><b>Koszt:</b> około 20 kredytów za włosy, za buty i za każdą dłoń. Najwyższy koszt widać przed wysłaniem. Opłacona część zostaje w projekcie i ponownie użyjesz jej za darmo.</li>
+<li><b>Zgoda za każdym razem:</b> nic nie zostanie wysłane, dopóki nie zaznaczysz „Wyślij tym razem wycinki do Meshy”.</li>
+<li><b>Prywatność:</b> Meshy może użyć wysłanych materiałów do trenowania swoich modeli, jeśli nie zgłosisz sprzeciwu na support@meshy.ai. Do włosów wysyłana jest cała głowa z twarzą. Osoba ze zdjęć musi się na to zgodzić.</li>
+<li>Jeśli część z Meshy nie pasuje do skanu, aplikacja użyje kształtu zrobionego na komputerze i napisze o tym.</li></ul>
 </section>
 
 <section id="claude"><h2>7. Poprawki z Claude’em</h2>
@@ -119,7 +127,7 @@ td:first-child { width: 36% }
 <h3>Klucz API</h3>
 <ol><li>Klucz utworzysz w Claude Console, w sekcji API keys. Płacisz bezpośrednio firmie Anthropic, za wykorzystanie.</li>
 <li>W aplikacji otwórz <b class="ui">Ustawienia</b>, wklej klucz i kliknij <b class="ui">Zapisz i sprawdź</b>. Klucz trafia do pęku kluczy macOS lub Menedżera poświadczeń Windows. Nie wpisuj go nigdzie indziej.</li></ol>
-<figure><img src="obrazy/06-ustawienia.png" alt="" style="width:60%"><figcaption>Ustawienia: język, klucz i model.</figcaption></figure>
+<figure><img src="obrazy/06-ustawienia.png" alt="" style="width:60%"><figcaption>Ustawienia: język, klucze i model.</figcaption></figure>
 <h3>Poprawianie</h3>
 <ol><li>Kliknij <b class="ui">Popraw z Claude’em</b>. Zobaczysz zwykły koszt i limit, którego aplikacja nigdy nie przekroczy.</li>
 <li>Kliknij <b class="ui">Rozpocznij</b>.</li>
@@ -175,8 +183,9 @@ td:first-child { width: 36% }
 <tr><td>Silnik 3D przestał działać</td><td>Najczęściej brakuje pamięci. Zamknij inne programy i uruchom aplikację ponownie. Projekt jest zapisany.</td></tr>
 <tr><td>Osoba leży lub stoi tyłem</td><td>Użyj przycisków w części „Kierunek” i kliknij „Zastosuj zmiany”.</td></tr>
 <tr><td>Zdjęcie się nie dopasowuje</td><td>Sprawdź ujęcie. Jeśli jest dobre, umieść co najmniej 4 pinezki: na uchu, czubku nosa, brodzie i w kąciku oka.</td></tr>
-<tr><td>Nie można odtworzyć butów</td><td>Oba buty muszą być widoczne na zdjęciu i stać osobno na skanie. Same włosy nadal można poprawić.</td></tr>
-<tr><td>Klucz API nie działa</td><td>Sprawdź w Claude Console, czy klucz jest aktywny i czy na koncie są środki.</td></tr></table>
+<tr><td>Nie można odtworzyć butów</td><td>Oba buty muszą być widoczne na zdjęciu i stać osobno na skanie. Pozostałe części nadal można poprawić.</td></tr>
+<tr><td>Dłoń została jak w skanie</td><td>Nie dało się rozpoznać palców. Pomaga skan, na którym dłoń nie dotyka ubrania, a palce są lekko rozsunięte.</td></tr>
+<tr><td>Klucz API nie działa</td><td>Sprawdź w Claude Console, czy klucz jest aktywny i czy na koncie są środki. Klucz Meshy wymaga planu Pro lub wyższego i kredytów.</td></tr></table>
 <p>Dziennik błędów silnika, przydatny przy szukaniu przyczyny:</p>
 <ul><li>Windows: <b>%APPDATA%\3D Scan Corrector\logs\engine.log</b></li><li>Mac: <b>~/Library/Logs/3D Scan Corrector/engine.log</b></li></ul>
 </section>

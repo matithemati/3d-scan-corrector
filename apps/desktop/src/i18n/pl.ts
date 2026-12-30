@@ -440,26 +440,47 @@ export const PL = {
   "Fine strands": "Delikatne pasma",
   "Clear strands": "Wyraźne pasma",
   "Deep strands, for miniatures": "Głębokie pasma, do miniatur",
-  "Hair and shoes": "Włosy i buty",
-  "Optional. Gives the hair strands and makes the shoes anew, as in your photos.":
-    "Opcjonalnie. Nadaje włosom pasma i robi buty na nowo, tak jak na zdjęciach.",
-  "Hair and shoes are made from your photos.": "Włosy i buty są odtworzone ze zdjęć.",
-  "The hair is made from your photos.": "Włosy są odtworzone ze zdjęć.",
-  "The shoes are made from your photos.": "Buty są odtworzone ze zdjęć.",
-  "Show hair and shoes": "Pokaż włosy i buty",
-  "Improve hair and shoes": "Popraw włosy i buty",
-  "3D view of hair and shoes": "Widok 3D włosów i butów",
-  "Hair and shoes from the photos": "Włosy i buty ze zdjęć",
-  "Scanners blur hair and shoes. This computer reads their details from your photos and shapes them on the model. Nothing is sent anywhere.":
-    "Skanery zamazują włosy i buty. Ten komputer odczytuje ich szczegóły ze zdjęć i kształtuje je na modelu. Nic nie jest nigdzie wysyłane.",
+  "Hair, shoes and hands": "Włosy, buty i dłonie",
+  "Optional. Makes the hair, shoes and hands anew, because scanners blur them.":
+    "Opcjonalnie. Robi włosy, buty i dłonie na nowo, bo skanery je zamazują.",
+  "Made anew: {parts}.": "Zrobione na nowo: {parts}.",
+  hair: "włosy",
+  shoes: "buty",
+  hands: "dłonie",
+  "Show the new parts": "Pokaż nowe części",
+  "Improve hair, shoes and hands": "Popraw włosy, buty i dłonie",
+  "3D view of hair, shoes and hands": "Widok 3D włosów, butów i dłoni",
+  "Choose what to make anew": "Wybierz, co zrobić na nowo",
+  "Choose for each part whether it stays as scanned, is made on this computer, or comes from Meshy, a paid online service.":
+    "Dla każdej części wybierz, czy zostaje jak w skanie, powstaje na tym komputerze, czy pochodzi z Meshy, płatnej usługi internetowej.",
+  "Made on this computer, free": "Zrobione na tym komputerze, za darmo",
+  "From Meshy, for credits": "Z Meshy, za kredyty",
+  "Strands of the hair": "Pasma włosów",
+  Shoes: "Buty",
+  Hands: "Dłonie",
+  "New hands keep the pose and size of the scanned ones. A hand in a pocket or behind the body stays as scanned.":
+    "Nowe dłonie mają ułożenie i wielkość tych ze skanu. Dłoń w kieszeni lub za ciałem zostaje jak w skanie.",
+  "Sending to Meshy": "Wysyłanie do Meshy",
+  "Cut-outs of these parts leave this computer and go to Meshy. For hair that is the whole head with the face. Unless you object to it at Meshy, they may use what you send to train their models. The person in the photos has to agree.":
+    "Wycinki tych części opuszczą ten komputer i trafią do Meshy. W przypadku włosów to cała głowa z twarzą. Jeśli nie zgłosisz Meshy sprzeciwu, firma może użyć wysłanych materiałów do trenowania swoich modeli. Osoba ze zdjęć musi się na to zgodzić.",
+  "Costs up to {credits} credits. A part that was paid for is kept in the project and is free when made again.":
+    "Kosztuje najwyżej {credits} kredytów. Opłacona część zostaje w projekcie i przy ponownym użyciu jest darmowa.",
+  "Send the cut-outs to Meshy this time": "Wyślij tym razem wycinki do Meshy",
+  "Add your Meshy key": "Dodaj swój klucz Meshy",
+  "Credits used at Meshy": "Kredyty zużyte w Meshy",
+  "Meshy API key": "Klucz API Meshy",
+  "Only needed if you want Meshy to make hands, shoes or hair. Meshy takes credits from your account, and its API needs a paid plan. Create a key on meshy.ai in the API settings.":
+    "Potrzebny tylko wtedy, gdy Meshy ma robić dłonie, buty lub włosy. Meshy pobiera kredyty z Twojego konta, a jego API wymaga płatnego planu. Klucz utworzysz na meshy.ai w ustawieniach API.",
+  "It is stored in the {store} and only ever sent to Meshy.": "Klucz trafia tylko do Meshy. Miejsce zapisu: {store}.",
+  "Asking Meshy…": "Łączenie z Meshy…",
+  "Key saved.": "Klucz zapisany.",
+  "Connected.": "Połączono.",
+  "Connected. Credits on your account: {credits}.": "Połączono. Kredyty na Twoim koncie: {credits}.",
   Hair: "Włosy",
-  "Make the shoes anew": "Zrób buty na nowo",
-  "Replaces the scanned shoes with ones built from the photos. The trousers stay.":
-    "Zastępuje zeskanowane buty butami odtworzonymi ze zdjęć. Spodnie zostają.",
   "Return to the scan": "Wróć do skanu",
   Apply: "Zastosuj",
-  "Takes about a minute or two. Your corrections are kept and applied to the new shape.":
-    "Trwa około minuty lub dwóch. Twoje poprawki zostają i są nakładane na nowy kształt.",
+  "Takes a few minutes. Your corrections are kept and applied to the new shape.":
+    "Trwa kilka minut. Twoje poprawki zostają i są nakładane na nowy kształt.",
   "Hair in the photos": "Włosy widoczne na zdjęciach",
   "Where no photo shows the hair, its strands go on from their surroundings.":
     "Tam, gdzie żadne zdjęcie nie pokazuje włosów, pasma są przedłużone z otoczenia.",
@@ -467,8 +488,8 @@ export const PL = {
     "Czego nie widać na żadnym zdjęciu, pochodzi z drugiego buta albo z typowego buta. Ostre zbliżenia butów dają więcej szczegółów.",
   "Uncorrected model": "Model bez poprawek",
   "Scanned model": "Model ze skanu",
-  "Merging again returns hair and shoes to how they were scanned.":
-    "Ponowne połączenie przywraca włosy i buty do postaci ze skanu.",
+  "Merging again returns hair, shoes and hands to how they were scanned.":
+    "Ponowne połączenie przywraca włosy, buty i dłonie do postaci ze skanu.",
   Corrections: "Poprawki",
   "{changes} is part of the model.": "W modelu: {changes}.",
   "{changes} are part of the model.": "W modelu: {changes}.",
