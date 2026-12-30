@@ -48,5 +48,7 @@ jobs:
         run: npm run types && git diff --exit-code packages/api-types
       - if: ${{ !cancelled() }}
         run: npm run typecheck && npm test
-      - if: ${{ !cancelled() }}
-        run: npm run test:app
+      - name: The app
+        if: ${{ !cancelled() }}
+        working-directory: apps/desktop
+        run: npx electron-vite build && npx vitest run tests --reporter=verbose --testTimeout 400000 --hookTimeout 120000 --expect.poll.timeout 20000 --bail 3

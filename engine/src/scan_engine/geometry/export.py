@@ -125,7 +125,7 @@ def wall_thickness(mesh: Mesh, rays: Any, points: NDArray[np.floating]) -> NDArr
         side = 0.0 if k == 0 else 0.35
         a = k * np.pi / 3
         d = -normals + side * (np.cos(a) * u + np.sin(a) * w)
-        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-20)
         found.append(rays.shoot(origins, d)[0])
     return np.asarray(np.median(found, axis=0), dtype=np.float32)
 

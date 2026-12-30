@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, _electron, type Page } from "playwright";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 
 const desktop = join(import.meta.dirname, "..");
 const dir = mkdtempSync(join(tmpdir(), "scan-app-"));
@@ -70,6 +70,7 @@ beforeAll(async () => {
     packaged ? { executablePath: packaged, args: [profile], env } : { args: [desktop, profile], env },
   );
   page = await app.firstWindow();
+  if (process.env.CI) page.setDefaultTimeout(180_000); // GitHub's machines take four times as long as a Mac
   // React Three Fiber 9 still uses a class that Three.js has renamed.
   const known = "THREE.Clock: This module has been deprecated.";
   page.on("console", (m) => {
@@ -78,6 +79,12 @@ beforeAll(async () => {
   });
   page.on("pageerror", (e) => problems.push(e.message));
   await page.getByText("Silnik 3D gotowy").waitFor({ timeout: 45_000 });
+});
+// The log on GitHub then tells what the app was showing. The people and files in these tests are made up.
+beforeEach(({ onTestFailed }) => {
+  onTestFailed(async () => {
+    console.log(`On screen:\n${await page.locator("body").innerText()}\nProblems: ${problems.join("\n")}`);
+  });
 });
 afterAll(async () => {
   claude?.stdin!.end();

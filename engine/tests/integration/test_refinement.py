@@ -246,7 +246,10 @@ def test_a_failure_keeps_what_was_paid_for(service, fake, matched):
     last = run(service, **REFINE)[-1]
     assert "declined" in last["error"] and "This cost $0.03" in last["error"]
 
-    # The first pass is saved although the second one fails.
+    # The first pass is saved although the second one fails. Earlier corrections are switched off, or there
+    # may be nothing left to correct.
+    off = {f["id"]: {"on": False} for p in before["passes"] for f in p["fixes"]}
+    assert run(service, kind="adjust", fixes=off)[-1]["state"] == "succeeded"
     good = plan(fix("jaw", "apart", 1.0))
     fake.replies = [good, fake.prefers("after"), error(401, "authentication_error")]
     last = run(service, **REFINE | {"passes": 2})[-1]
