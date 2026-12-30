@@ -1,5 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, _electron, type Page } from "playwright";
@@ -482,8 +482,20 @@ test("refines the face, and each correction can be switched off", async () => {
   await region("Fit").waitFor();
   // Neither the project nor the app's own files hold the key.
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true }))
-    if (entry.isFile()) expect(readFileSync(join(entry.parentPath, entry.name)).includes(KEY), entry.name).toBe(false);
+    if (entry.isFile()) expectNoKey(join(entry.parentPath, entry.name), () => locked.push(join(entry.parentPath, entry.name)));
 });
+
+const locked: string[] = []; // On Windows nobody can read these until the app has ended
+function expectNoKey(file: string, busy: () => void) {
+  let content: Buffer;
+  try {
+    content = readFileSync(file);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EBUSY") throw e;
+    return busy();
+  }
+  expect(content.includes(KEY), file).toBe(false);
+}
 
 /** Pixels of the 3D view, without what lies on top of it, and how much two of them differ. */
 async function view3d(): Promise<string> {
@@ -558,7 +570,8 @@ test("retouches by hand, with a preview that matches the result", async () => {
 
   // Beside the model, the mouse turns the view instead.
   await panel.getByRole("button", { name: "Lower" }).click();
-  await drag([-0.48, 0.3], [-0.4, 0.3]);
+  const edge = Math.max(-0.48, (15 - box.width / 2) / box.height); // the window is narrow on a small screen
+  await drag([edge, 0.3], [edge + 0.08, 0.3]);
   expect(await apart(result, await view3d())).toBeGreaterThan(effect);
   expect(await panel.getByRole("button", { name: "Undo" }).isDisabled()).toBe(true);
 
@@ -732,18 +745,23 @@ test("clean console", () => expect(problems).toEqual([]));
 
 test("the engine exits when the app is killed", async () => {
   const pid = app.process().pid!;
-  const children = () => {
+  const list = (command: string, args: string[]) => {
     try {
-      return execFileSync("pgrep", ["-f", "scan_engine serve"], { encoding: "utf8" }).trim().split("\n");
+      return execFileSync(command, args, { encoding: "utf8" }).split(/\s+/).filter(Boolean);
     } catch {
       return [];
     }
   };
-  if (process.platform === "win32") return;
-  const mine = children().filter(
-    (c) => execFileSync("ps", ["-o", "ppid=", "-p", c], { encoding: "utf8" }).trim() === String(pid),
+  const query = `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid}" | Where-Object CommandLine -match "scan_engine").ProcessId`;
+  const engines = () =>
+    process.platform === "win32"
+      ? list("powershell", ["-NoProfile", "-Command", query])
+      : list("pgrep", ["-f", "scan_engine serve"]);
+  const mine = engines().filter(
+    (e) => process.platform === "win32" || list("ps", ["-o", "ppid=", "-p", e])[0] === String(pid),
   );
   expect(mine).toHaveLength(1);
   process.kill(pid, "SIGKILL");
-  await expect.poll(() => children().includes(mine[0]!), { timeout: 10_000 }).toBe(false);
+  await expect.poll(() => engines().includes(mine[0]!), { timeout: 30_000 }).toBe(false);
+  for (const file of locked) if (existsSync(file)) expectNoKey(file, () => expect.fail(`${file} is still locked`));
 });

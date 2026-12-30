@@ -57,7 +57,7 @@ Zasady:
    Start-Process (Get-ChildItem "$env:USERPROFILE\Downloads\3D-Scan-Corrector-*-win-x64.exe" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
    ```
    Instalator nie ma płatnego podpisu, więc Windows może pokazać okno SmartScreen. Decyzję podejmuje użytkownik:
-   „Więcej informacji”, potem „Uruchom mimo to”. Nie wyłączaj SmartScreen ani programu antywirusowego.
+   „Więcej informacji”, potem „Uruchom mimo to”. Kopiowanie plików może potrwać kilka minut. Nie wyłączaj SmartScreen ani programu antywirusowego.
 5. Użytkownik otwiera **3D Scan Corrector** z menu Start. Aplikacja działa, gdy w prawym górnym rogu widać
    „Silnik 3D gotowy”. Pierwszy start może trwać do minuty.
 6. Pokaż użytkownikowi instrukcję obsługi:

@@ -407,3 +407,9 @@ Limits:
 What was learned:
 - **electron-builder's own disk image step doesn't work here.** It fills a mounted image and then can't unmount it.
   `hdiutil create -srcfolder` packs the folder in one go.
+- **On Windows a child process must not get a stdin that somebody is reading.** It waits for that reader before it
+  starts. The engine reads its own stdin for as long as the app runs, so at first no processing step ever began.
+  Now it keeps that pipe to itself (`_keep_stdin` in `cli.py`).
+- **PyMeshLab's Windows package needs one more package than its Mac package**, which the lock doesn't show. Only what
+  the lock lists gets installed. Microsoft's C++ libraries are copied from the Windows that builds the installer.
+- GitHub's Windows machines take about four times as long as an M-series Mac, so the tests have more time there.
