@@ -17,7 +17,9 @@ The app is in Polish. English can be chosen in the settings.
 
 ## Get it
 
-- **Installers:** on the Releases page. `.exe` for Windows x64, `.dmg` for Macs with Apple Silicon.
+- **Windows x64:** the `.exe` on the Releases page. GitHub builds and tests it for every version.
+- **Mac with Apple Silicon:** the `.dmg`. It is built on a Mac (see [docs/development.md](docs/development.md)) and
+  added to the release by hand.
 - **On a Windows PC with Claude Code:** [docs/windows.md](docs/windows.md) has the text to paste.
 - **User manual (Polish):** [docs/Instrukcja-obslugi.pdf](docs/Instrukcja-obslugi.pdf)
 
