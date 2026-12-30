@@ -395,3 +395,15 @@ Limits:
 - No photo shows the back, so strands there go on from the sides, and hidden parts of a shoe come from the other shoe
   or an ordinary one. Both shoes get the same shape.
 - Both shoes have to stand apart in the scan. Sandals, high heels and boots over trousers haven't been tried.
+
+## Milestone 8 results
+
+- **macOS:** `scripts/build_dmg.py` packs the app into a 521 MB disk image. The app copied out of it passes the
+  self-test and all app tests, with Homebrew and the project's own Python blocked for the self-test.
+- **Windows:** `.github/workflows/installer.yml` builds the installer on GitHub, installs it, and runs the self-test
+  and the app tests against the installed app. Nothing is published unless they pass.
+- Neither installer is signed, so both systems warn before the first start.
+
+What was learned:
+- **electron-builder's own disk image step doesn't work here.** It fills a mounted image and then can't unmount it.
+  `hdiutil create -srcfolder` packs the folder in one go.
