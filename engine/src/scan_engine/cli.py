@@ -10,6 +10,19 @@ import sys
 import threading
 
 
+def _keep_stdin() -> int:
+    """Move stdin to a descriptor that child processes don't get, and leave an empty one in its place.
+
+    On Windows a process that starts with a pipe as stdin waits until nobody else is reading from that pipe.
+    We read from ours for as long as the app runs, so without this no processing step would ever start.
+    """
+    ours = os.dup(0)
+    empty = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(empty, 0)
+    os.close(empty)
+    return ours
+
+
 def _serve() -> int:
     import uvicorn
 
@@ -28,9 +41,11 @@ def _serve() -> int:
         uvicorn.Config(create_app(token, origins), log_level="warning", timeout_graceful_shutdown=2)
     )
 
+    stdin = _keep_stdin()
+
     def stop_with_parent() -> None:
         """The desktop app holds our stdin open. When it exits or crashes, stdin closes and so do we."""
-        while sys.stdin.buffer.read(1024):
+        while os.read(stdin, 1024):
             pass
         server.should_exit = True
 
