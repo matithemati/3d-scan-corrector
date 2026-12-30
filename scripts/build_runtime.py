@@ -56,9 +56,11 @@ def main() -> None:
         run("uv", "export", "--project", ENGINE, "--frozen", "--no-dev", "--no-emit-project", "-o", req)
         run("uv", "build", "--project", ENGINE, "--wheel", "-o", tmp, ENGINE)
         wheel = next(Path(tmp).glob("scan_engine-*.whl"))
-        pip = ("uv", "pip", "install", "--python", python, "--link-mode", "copy")
+        # The list is complete, so nothing else may come in. Without --no-deps, PyMeshLab's Windows wheel asks for
+        # a package with Microsoft's C++ runtime that the lock doesn't know. That runtime is copied below.
+        pip = ("uv", "pip", "install", "--python", python, "--link-mode", "copy", "--no-deps")
         run(*pip, "--require-hashes", "-r", req)
-        run(*pip, "--no-deps", wheel)
+        run(*pip, wheel)
 
     if os.name == "nt":
         # Some libraries need Microsoft's C++ runtime, which a fresh Windows doesn't have. Next to python.exe
