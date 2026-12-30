@@ -14,6 +14,7 @@ from scan_engine.vision.match import (
     Model,
     PhotoEvidence,
     PhotoFit,
+    _clearest,
     gather,
     match_evidence,
     match_photo,
@@ -194,3 +195,12 @@ def test_the_neck_is_below_the_chin():
 def test_camera_defaults_to_the_middle():
     camera = Camera(np.array([0, 0, 100.0]), np.zeros(3), 40, 20, focal_px=50)
     np.testing.assert_allclose(camera.project(np.zeros((1, 3))), [[20, 10]])
+
+
+def test_a_stray_point_does_not_speak_for_the_outline():
+    along = np.column_stack([np.arange(30.0), np.zeros(30)])
+    off = np.full(30, 0.5)
+    off[:8] = 2.0  # a real difference at the very end
+    places, off = np.vstack([along, [[60.0, 0.0]]]), np.append(off, -9.0)
+    found, there = _clearest(places, off)
+    assert found == 2.0 and there[0] and not there[-1]

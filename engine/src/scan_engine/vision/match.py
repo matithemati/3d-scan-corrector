@@ -379,7 +379,9 @@ def _clearest(places: Vec, off: Vec) -> tuple[float, NDArray[np.bool_]]:
 
     near = cKDTree(places).query_ball_point(places, 5.0)
     typical = np.array([np.median(off[i]) for i in near])
-    most = int(np.argmax(np.abs(typical)))
+    # A few points on their own are a wrong match. At the end of an outline there are half as many as inside.
+    count = np.array([len(i) for i in near])
+    most = int(np.argmax(np.where(count >= count.max() / 2, np.abs(typical), -1.0)))
     there = np.zeros(len(off), bool)
     there[near[most]] = True
     return float(typical[most]), there

@@ -412,4 +412,7 @@ What was learned:
   Now it keeps that pipe to itself (`_keep_stdin` in `cli.py`).
 - **PyMeshLab's Windows package needs one more package than its Mac package**, which the lock doesn't show. Only what
   the lock lists gets installed. Microsoft's C++ libraries are copied from the Windows that builds the installer.
+- **A single wrong point could decide what an outline says.** Other processors round a little differently, which made
+  one test fail now and then and led to this. A correction that fits well could be rejected. Now a difference has to
+  hold over a good part of a centimetre (`_clearest` in `vision/match.py`, since 0.8.1).
 - GitHub's Windows machines take about four times as long as an M-series Mac, so the tests have more time there.
