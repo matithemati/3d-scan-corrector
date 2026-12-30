@@ -744,7 +744,7 @@ test("the page is isolated from Node and only sees the bridge", async () => {
 test("clean console", () => expect(problems).toEqual([]));
 
 test("the engine exits when the app is killed", async () => {
-  const pid = app.process().pid!;
+  const pid = await app.evaluate(() => process.pid); // on Windows app.process() is a shell around the app
   const list = (command: string, args: string[]) => {
     try {
       return execFileSync(command, args, { encoding: "utf8" }).split(/\s+/).filter(Boolean);
