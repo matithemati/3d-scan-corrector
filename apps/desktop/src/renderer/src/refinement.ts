@@ -14,6 +14,7 @@ const REGIONS: Record<Fix["region"], { both: Text; left?: Text; right?: Text }> 
   chin: { both: "chin" },
   spot: { both: "a small spot" },
   seam: { both: "the seam" },
+  area: { both: "marked place" },
 };
 const CHANGES: Record<Fix["change"], Text> = {
   raise: "higher|change",
@@ -33,6 +34,7 @@ const CHANGES: Record<Fix["change"], Text> = {
   match_outline: "outline moved to the photo's",
   smooth: "smoother",
   sharpen: "sharper",
+  even: "evened out",
 };
 const OUTCOMES: Record<Fix["outcome"], Text | null> = {
   kept: null,
@@ -60,10 +62,12 @@ export function title(fix: Fix): string {
 
 /** How far a correction goes now: as measured, unless the user has decided otherwise. */
 export const amountOf = (fix: Fix) => fix.user_mm ?? fix.mm;
-export const MOST_MM = 4;
+
+/** The engine has the same limits, and lower ones where the surface would fold. */
+export const mostMm = (fix: Fix) => (fix.change === "even" ? Math.min(15, Math.max(fix.mm, 1)) : fix.area ? 8 : 4);
 
 /** What to start with when the user wants a correction that was left out. */
-export const wantedMm = (fix: Fix) => amountOf(fix) || Math.min(Math.max(fix.asked_mm, 0.1), MOST_MM);
+export const wantedMm = (fix: Fix) => amountOf(fix) || Math.min(Math.max(fix.asked_mm, 0.1), mostMm(fix));
 
 /** Some suggestions can't be carried out at all, such as moving an outline that no photo shows. */
 export const possible = (fix: Fix) =>
@@ -88,8 +92,12 @@ export function whyOff(fix: Fix): string {
   return why ? t(why) : "";
 }
 
+/** Nobody was asked: the place was evened out on this computer. */
+export const madeHere = (pass: RefinePass) => pass.model === "";
+
 export function passSummary(pass: RefinePass): string {
-  if (!pass.fixes.length) return t("Claude saw nothing to correct.");
+  if (madeHere(pass)) return t("Made on this computer, free of charge.");
+  if (!pass.fixes.length) return pass.marked ? t("Claude found this place right as it is.") : t("Claude saw nothing to correct.");
   if (pass.verdict === "after") return t("Claude found the corrected version closer to the photos.");
   if (pass.verdict === "before") return t("Claude found the earlier version closer to the photos.");
   if (pass.verdict === "same") {

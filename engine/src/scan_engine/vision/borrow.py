@@ -27,7 +27,7 @@ LEAST_SHOE_PX = 110
 WHOLE = 0.85  # of its length has to be seen
 
 
-def _on_white(picture: Picture, mask: Mask) -> Picture | None:
+def on_white(picture: Picture, mask: Mask) -> Picture | None:
     """The marked part, centred in a white square."""
     import cv2
     from scipy.ndimage import gaussian_filter
@@ -77,20 +77,21 @@ def hand_picture(shots: list[Shot], hand: Hand) -> Picture | None:
     if best is None:
         return None
     _, shot, points = best
-    return _on_white(to_srgb(shot.light), _hand_mask(shot, points))
+    rgb = to_srgb(shot.light)
+    return on_white(rgb, hand_mask(rgb, points))
 
 
-def _hand_mask(shot: Shot, points: Vec) -> Mask:
+def hand_mask(rgb: Picture, points: Vec) -> Mask:
     """The pixels of a hand, found from its joints."""
     import cv2
     from scipy.ndimage import label
 
     size = float(np.linalg.norm(np.ptp(points, axis=0)))
     pad = round(0.35 * size)
-    h, w = shot.labels.shape
+    h, w = rgb.shape[:2]
     x0, y0 = np.maximum(points.min(axis=0).astype(int) - pad, 0)
     x1, y1 = np.minimum(points.max(axis=0).astype(int) + pad, [w, h])
-    crop = cv2.cvtColor(np.ascontiguousarray(to_srgb(shot.light[y0:y1, x0:x1])), cv2.COLOR_RGB2BGR)
+    crop = cv2.cvtColor(np.ascontiguousarray(rgb[y0:y1, x0:x1]), cv2.COLOR_RGB2BGR)
     p = np.round(points - [x0, y0]).astype(np.int32)
 
     def drawn(width: float) -> Mask:
@@ -146,6 +147,9 @@ def shoe_pictures(worn: Worn) -> tuple[list[Picture], bool]:
     That is the photo that shows a whole shoe largest and most from the side. Mostly trousers hide the heel;
     then it is four views of the shoe that was put together from all photos.
     """
+    close = _own_photos(worn)
+    if close:
+        return close
     best: tuple[float, Picture, bool] | None = None
     for g in worn.glimpses:
         for i, part in enumerate(g.parts):
@@ -163,12 +167,39 @@ def shoe_pictures(worn: Worn) -> tuple[list[Picture], bool]:
             side = 1 - abs(float((g.pose.turn @ ahead)[2]) / float(np.linalg.norm(ahead)))
             score = len(ys) * side
             if side > 0.25 and (best is None or score > best[0]):
-                picture = _on_white(g.picture, part)
+                picture = on_white(g.picture, part)
                 if picture is not None:
                     best = score, picture, g.left[i]
     if best:
         return [best[1]], best[2]
     return _all_sides(worn), True
+
+
+MOST_VIEWS = 4  # that Meshy takes
+APART = 40.0  # degrees between two views that are worth sending
+
+
+def _own_photos(worn: Worn) -> tuple[list[Picture], bool] | None:
+    """Up to four sides of a shoe from photos of nothing but shoes. A right shoe in a mirror is a left one."""
+    views: list[tuple[float, Vec, Picture, bool]] = []
+    for g in worn.glimpses:
+        for i, part in enumerate(g.parts if g.own else []):
+            picture = on_white(g.picture, part)
+            if picture is None:
+                continue
+            way = (g.pose.camera().eye - g.turns[i][3]) @ g.turns[i][:3].T  # as seen from the shoe
+            way /= np.linalg.norm(way)
+            # A view from the side and a little above says the most about a shape.
+            views.append((np.sqrt(part.sum()) * (0.4 + abs(float(way[0]))), way, picture, g.left[i]))
+    if not views:
+        return None
+    views.sort(key=lambda v: -v[0])
+    left = views[0][3]
+    kept: list[tuple[Vec, Picture]] = []
+    for _, way, picture, mine in views:
+        if len(kept) < MOST_VIEWS and all(way @ other < np.cos(np.radians(APART)) for other, _ in kept):
+            kept.append((way, picture if mine == left else np.ascontiguousarray(picture[:, ::-1])))
+    return [picture for _, picture in kept], left
 
 
 def _all_sides(worn: Worn) -> list[Picture]:
@@ -298,7 +329,7 @@ def _head_picture(shot: Shot, head: Vec) -> Picture | None:
         return None
     size = np.bincount(pieces.ravel())
     size[0] = 0
-    return _on_white(to_srgb(shot.light), pieces == size.argmax())
+    return on_white(to_srgb(shot.light), pieces == size.argmax())
 
 
 def fit_head(model: Mesh, face: Vec) -> Mesh | None:

@@ -264,7 +264,7 @@ def test_photos(service, project, tmp_path):
     assert service.get(f"/project/photos/{photo}/thumb").headers["content-type"] == "image/jpeg"
     tags = {"angle": "left_profile", "framing": "close_up"}
     tagged = service.put(f"/project/photos/{photo}/tags", json=tags).json()["photos"][0]
-    assert tagged["tags"] == tags and tagged["confirmed"]
+    assert tagged["tags"] == tags | {"side": "both"} and tagged["confirmed"]
     assert len(service.delete(f"/project/photos/{photo}").json()["photos"]) == 3
     assert service.get(f"/project/photos/{photo}/thumb").status_code == 404
     assert service.delete("/project/photos/unknown").status_code == 404

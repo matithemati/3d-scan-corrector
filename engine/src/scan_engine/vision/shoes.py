@@ -47,6 +47,7 @@ class Glimpse:
     left: list[bool]
     turns: list[Vec] = field(default_factory=list)  # (4, 3): axes of the shoe in the world, and its origin
     miss: list[float] = field(default_factory=list)  # typical distance of the outlines in mm
+    own: bool = False  # from a photo of nothing but shoes
 
     def project(self, i: int, points: Vec) -> Vec:
         world = points.reshape(-1, 3) @ self.turns[i][:3] + self.turns[i][3]
@@ -82,6 +83,8 @@ class Worn:
             "sure": np.tile(self.sure.ravel(), 2).astype(np.float32),
         }
         for g in self.glimpses:
+            if g.own:
+                continue
             shown = np.zeros(shapes[g.photo][:2], bool)
             x0, y0, x1, y1 = g.box
             shown[y0:y1, x0:x1] = np.any(g.parts, axis=0)
@@ -93,13 +96,16 @@ def rebuild(
     mesh: Mesh,
     photos: list[tuple[NDArray[np.uint8], NDArray[np.uint8], Pose] | None],
     progress: Callable[[float, str], None] = lambda *_: None,
+    look_closer: Callable[[Shoe], list[Glimpse]] = lambda _: [],
 ) -> Worn:
-    """`photos` are the pictures, what each pixel shows, and the camera found for the body, if any."""
+    """`photos` are the pictures, what each pixel shows, and the camera found for the body, if any.
+    `look_closer` finds the shoes in the photos that show nothing else."""
     progress(0.0, "Finding the shoes")
     shoe, stands = find_shoes(mesh)
-    glimpses = []
+    progress(0.05, "Finding the shoes in the photos")
+    glimpses = look_closer(shoe)
     for i, photo in enumerate(photos):
-        progress(0.1 + 0.6 * i / max(len(photos), 1), "Finding the shoes in the photos")
+        progress(0.3 + 0.4 * i / max(len(photos), 1), "Finding the shoes in the photos")
         glimpse = _glimpse(i, *photo, shoe, stands) if photo else None
         if glimpse and _place(glimpse, shoe, stands):
             glimpses.append(glimpse)
@@ -204,13 +210,13 @@ def _border(mask: Mask) -> Vec:
     return np.asarray(max(found, key=len)[:, 0], float)
 
 
-def _hull(points: Vec) -> Vec:
+def hull_of(points: Vec) -> Vec:
     from scipy.spatial import ConvexHull
 
     return np.asarray(points[ConvexHull(points).vertices])
 
 
-def _outside(hull: Vec, points: Vec) -> Vec:
+def outside(hull: Vec, points: Vec) -> Vec:
     """Distance of points from a convex outline, negative inside."""
     step = np.roll(hull, -1, axis=0) - hull
     normal = np.stack([step[:, 1], -step[:, 0]], axis=1)
@@ -222,7 +228,7 @@ def _outside(hull: Vec, points: Vec) -> Vec:
     return np.where(within, -gap, gap)
 
 
-def _ring(hull: Vec, count: int) -> Vec:
+def ring(hull: Vec, count: int) -> Vec:
     closed = np.vstack([hull, hull[:1]])
     way = np.r_[0, np.cumsum(np.linalg.norm(np.diff(closed, axis=0), axis=1))]
     at = np.linspace(0, way[-1], count, endpoint=False)
@@ -265,9 +271,9 @@ def _place(g: Glimpse, shoe: Shoe, stands: list[Stand]) -> bool:
         # The person may have turned, but the feet keep roughly their angle to each other.
         out = [np.array([p[0] / 15, p[1] / 0.12, turned.mean() / 0.35, (turned[0] - turned[1]) / 0.12])]
         for i, (edge, beyond) in enumerate(outlines):
-            hull = _hull(seen(p, i, body))
-            far = _outside(hull, edge) / s
-            over = map_coordinates(beyond, _ring(hull, 120)[:, ::-1].T - 0.5, order=1, mode="nearest") / s
+            hull = hull_of(seen(p, i, body))
+            far = outside(hull, edge) / s
+            over = map_coordinates(beyond, ring(hull, 120)[:, ::-1].T - 0.5, order=1, mode="nearest") / s
             out.append(_soft(far, 4.0) * 10 / np.sqrt(len(far)))
             out.append(_soft(over, 8.0) * 8 / np.sqrt(120))
         return np.concatenate(out)
@@ -297,7 +303,7 @@ def _place(g: Glimpse, shoe: Shoe, stands: list[Stand]) -> bool:
             tries.append(solve(p))
     p = min(tries, key=lambda t: t[1])[0]
     for _ in range(2):  # now that the place is known, look for the edges again
-        found = [_cut_out(g, _hull(seen(p, i, body))) for i in range(len(g.parts))]
+        found = [_cut_out(g, hull_of(seen(p, i, body))) for i in range(len(g.parts))]
         if any(part is None for part in found):
             return False
         g.parts = [part for part in found if part is not None]
@@ -309,7 +315,7 @@ def _place(g: Glimpse, shoe: Shoe, stands: list[Stand]) -> bool:
     for i in range(len(g.parts)):
         zero = put(p, i, np.zeros((1, 3)))
         g.turns.append(np.vstack([put(p, i, np.eye(3)) - zero, zero]))
-        far = np.abs(_outside(_hull(seen(p, i, body)), outlines[i][0])) / s
+        far = np.abs(outside(hull_of(seen(p, i, body)), outlines[i][0])) / s
         g.miss.append(float(np.median(far)))
     return max(g.miss) < 5
 
@@ -362,10 +368,13 @@ def _unfold(grid: Skin, glimpses: list[Glimpse]) -> tuple[Vec, Vec]:
     from .paint import to_light
 
     views, weights = [], []
+    closer = any(g.own for g in glimpses)
     for g in glimpses:
         light = to_light(g.picture)
         for i in range(len(g.parts)):
             view, weight = _peel(g, i, light, grid)
+            if closer and not g.own:
+                weight = 0.5 * weight  # it only adds what the close-ups don't show
             views.append(np.log(view + 0.005))
             weights.append(weight)
     seen = np.stack(weights)

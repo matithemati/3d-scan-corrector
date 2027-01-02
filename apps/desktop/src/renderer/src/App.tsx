@@ -5,6 +5,7 @@ import { ColourCard, ColourStage } from "./ColourPanel";
 import { ExportStage } from "./ExportPanel";
 import { baseModel, currentModel, previewRotation } from "./geometry";
 import { MergeCard, MergedStage, PinStage } from "./MergePanel";
+import { MarkStage } from "./MarkPanel";
 import { Photos } from "./Photos";
 import { PhotoStage } from "./PhotoStage";
 import { Progress } from "./Progress";
@@ -97,6 +98,8 @@ function Stage({ project }: { project: Project }) {
     return <RebuildStage key={project.merged.revision} project={project} current={current} />;
   if (task === "refine" && project.merged && current)
     return <RefineStage key={project.merged.revision} project={project} />;
+  if (task === "mark" && project.merged && current)
+    return <MarkStage key={project.merged.revision} project={project} current={current} />;
   if (task === "colours" && project.merged && current)
     return <ColourStage key={current.revision} project={project} current={current} />;
   if (task === "retouch" && project.merged && current)

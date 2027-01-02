@@ -16,7 +16,10 @@ const body = join(dir, "body ż.stl");
 const face = join(dir, "face.stl");
 const photo = join(dir, "front.png");
 const wider = join(dir, "wider.png");
-/** A person scanned upside down in centimetres, standing on a fused floor, a matching front "photo", and one of a wider jaw. */
+const shoe = join(dir, "but.png");
+const palm = join(dir, "dłoń.png");
+/** A person scanned upside down in centimetres, standing on a fused floor, a matching front "photo", one of a wider jaw, and
+ * close-ups of a shoe and of a hand. */
 const makeInput = `
 import sys, numpy as np
 from PIL import Image
@@ -31,6 +34,10 @@ camera = Camera(np.array([40.0, 1580, 900]), np.array([0, 1540, 0.0]), 900, 1200
 for path, jaw in ((sys.argv[2], 52.0), (sys.argv[4], 60.0)):
     rays = Renderer(syn.body_scan(step=5.0, jaw_width=jaw))
     Image.fromarray(shade_clay(rays.cast(camera), camera)).save(path)
+from tests.fixtures.close_ups import LEFT, hand_photo, shoe_photo
+from tests.fixtures.hands import hand
+Image.fromarray(shoe_photo(90, 20, [LEFT])[0]).save(sys.argv[5])
+Image.fromarray(hand_photo(hand(curl=0.03))[0]).save(sys.argv[6])
 `;
 
 /** Native dialogs can't be driven, so answer them directly. */
@@ -60,7 +67,7 @@ async function standIn(name: "claude" | "meshy"): Promise<string> {
 }
 
 beforeAll(async () => {
-  execFileSync("uv", ["run", "python", "-c", makeInput, body, photo, face, wider], {
+  execFileSync("uv", ["run", "python", "-c", makeInput, body, photo, face, wider, shoe, palm], {
     cwd: engineDir,
     env: { ...process.env, PYTHONPATH: engineDir },
   });
@@ -593,6 +600,68 @@ test("retouches by hand, with a preview that matches the result", async () => {
   await region("Fit").waitFor();
 });
 
+test("corrects only what the pencil has marked", async () => {
+  await region("Corrections").getByRole("button", { name: "Mark with a pencil" }).click();
+  const original = await view3d();
+  const pencil = region("Mark with a pencil");
+  const correct = region("Correct the marked place");
+  await correct.getByText("Nothing is marked yet.").waitFor();
+  expect(await correct.getByRole("button", { name: "Even out" }).isDisabled()).toBe(true);
+  const box = (await page.locator("canvas").boundingBox())!;
+  /** A line around a place, in shares of the height of the view. */
+  const around = async (u: number, v: number, r: number) => {
+    const at = (a: number) => [box.x + box.width / 2 + (u + r * Math.cos(a)) * box.height, box.y + box.height / 2 - (v + r * Math.sin(a)) * box.height] as const;
+    await page.mouse.move(...at(0));
+    await page.mouse.down();
+    for (let i = 1; i <= 24; i++) await page.mouse.move(...at((2 * Math.PI * i) / 24), { steps: 2 });
+    await page.mouse.up();
+  };
+  await around(0, 0, 0.08);
+  const marked = await view3d();
+  const ink = await apart(original, marked);
+  expect(ink).toBeGreaterThan(10_000);
+  // The inside is marked as well, not only the line.
+  const inside = { x: box.x + box.width / 2 - 20, y: box.y + box.height / 2 - 20, width: 40, height: 40 };
+  const blue = await page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const p = context.getImageData(0, 0, image.width, image.height).data;
+    let n = 0;
+    for (let i = 0; i < p.length; i += 4) if (p[i + 2]! > p[i]! + 20) n++;
+    return (4 * n) / p.length;
+  }, (await page.screenshot({ clip: inside })).toString("base64"));
+  expect(blue).toBeGreaterThan(0.95);
+  await pencil.getByRole("button", { name: "Undo" }).click();
+  expect(await apart(original, await view3d())).toBeLessThan(ink / 100);
+
+  await around(0, 0.18, 0.05);
+  await correct.getByRole("button", { name: "Even out" }).click();
+  const last = region("Last marked place");
+  await last.getByLabel(/^Marked place evened out, \d+\.\d mm/).waitFor();
+  await correct.getByText("Nothing is marked yet.").waitFor();
+  await region("Corrections").getByText("2 corrections and 1 change by hand are part of the model.").waitFor();
+  expect(await last.innerText()).toContain("free of charge");
+  await last.getByLabel(/^Marked place evened out/).click();
+  await region("Corrections").getByText("1 correction and 1 change by hand are part of the model.").waitFor();
+
+  await around(0, 0, 0.08);
+  await correct.getByLabel("What is wrong there? (optional)").fill("The nose is too flat");
+  expect(await correct.innerText()).toMatch(/about \$0\.\d\d[\s\S]*never more[\s\S]*close-up of the marked place from 1 photo/);
+  await correct.getByRole("button", { name: "Correct with Claude" }).click();
+  const fix = last.getByLabel(/^Marked place fuller, \d\.\d mm/);
+  await fix.waitFor();
+  expect(await last.innerText()).toContain("The nose is too flat");
+  expect(await fix.isChecked()).toBe(true);
+  const after = await view3d();
+  expect(await apart(original, after)).toBeGreaterThan(1000);
+  await fix.click();
+  await region("Corrections").getByText("1 correction and 1 change by hand are part of the model.").waitFor();
+  await page.getByRole("complementary", { name: "Marking" }).getByRole("button", { name: "Close" }).click();
+  await region("Fit").waitFor();
+});
+
 test("offers new hair, shoes and hands, and keeps the model when they can't be made", async () => {
   await press("Improve hair, shoes and hands");
   const before = await view3d();
@@ -615,6 +684,35 @@ test("offers new hair, shoes and hands, and keeps the model when they can't be m
   expect(await apart(before, await view3d())).toBe(0);
   await region("Corrections").getByText("1 correction and 1 change by hand are part of the model.").waitFor();
   await shoes.selectOption("As scanned");
+});
+
+test("takes photos of nothing but shoes and hands", async () => {
+  const panel = region("Choose what to make anew");
+  const shoes = panel.getByRole("group", { name: "Photos of the shoes" });
+  const hands = panel.getByRole("group", { name: "Photos of the hands" });
+  expect(await shoes.count() + (await hands.count())).toBe(0); // both stay as scanned
+  await panel.getByLabel(/^Shoes/).selectOption("Made on this computer, free");
+  await answer(shoe);
+  await shoes.getByRole("button", { name: "Add photos of the shoes" }).click();
+  const row = shoes.getByRole("group", { name: "but.png" });
+  await row.locator("img").waitFor();
+  expect(await row.getByLabel("What it shows").inputValue()).toBe("left"); // its outer side
+
+  await panel.getByLabel(/^Hands/).selectOption("Made on this computer, free");
+  await hands.getByRole("button", { name: "Add photos of the hands" }).click(); // still the shoe
+  await hands.getByText("but.png: no hand can be made out").waitFor();
+  await answer(palm);
+  await hands.getByRole("button", { name: "Add photos of the hands" }).click();
+  const mine = hands.getByRole("group", { name: "dłoń.png" });
+  await mine.locator("img").waitFor();
+  await mine.getByLabel("What it shows").selectOption("Right hand");
+  await expect.poll(() => mine.getByLabel("What it shows").inputValue()).toBe("right");
+  // They are kept apart from the photos of the whole person, which are all matched.
+  expect(await region("Photos").getByRole("group").count()).toBe(1);
+  expect(await region("Photos").getByRole("button", { name: "Match photos" }).count()).toBe(0);
+  for (const r of [row, mine]) await r.getByRole("button", { name: "Remove" }).click();
+  await expect.poll(() => panel.locator(".photo").count()).toBe(0);
+  for (const part of [/^Shoes/, /^Hands/]) await panel.getByLabel(part).selectOption("As scanned");
 });
 
 test("sends nothing to Meshy without a key and a yes", async () => {

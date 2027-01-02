@@ -76,8 +76,9 @@ export class EngineClient {
     return credits;
   }
 
-  async estimate(model: ClaudeModel, passes: number, fallback: boolean, signal: AbortSignal): Promise<Estimate> {
-    const query = `model=${model}&passes=${passes}&fallback=${fallback}`;
+  /** `marked` asks about a place marked with the pencil instead of the whole face. */
+  async estimate(model: ClaudeModel, passes: number, fallback: boolean, marked: boolean, signal: AbortSignal): Promise<Estimate> {
+    const query = `model=${model}&passes=${passes}&fallback=${fallback}&marked=${marked}`;
     return (await this.send(`/project/refinement/estimate?${query}`, { signal })).json() as Promise<Estimate>;
   }
 

@@ -2,15 +2,16 @@ import type { Fix, Project, RefinePass } from "@scan/api-types";
 import { useState } from "react";
 import { fromEngine, num, t, tn } from "../../i18n";
 import { baseModel, currentModel } from "./geometry";
+import { photosOf } from "./parts";
 import { ANGLES, useMatching } from "./Photos";
 import { Progress } from "./Progress";
 import { useRebuilding } from "./RebuildPanel";
-import { amountOf, changesText, money, MOST_MM, passSummary, possible, single, title, wantedMm, whyOff } from "./refinement";
+import { amountOf, changesText, madeHere, money, mostMm, passSummary, possible, single, title, wantedMm, whyOff } from "./refinement";
 import { MODELS } from "./Settings";
 import { adjust, cancel, changeClaude, refine, useStore } from "./store";
 import { useLoaded, Viewer } from "./Viewer";
 
-function useRefining() {
+export function useRefining() {
   const job = useStore((s) => s.jobs.refine);
   return job?.state === "running" || job?.state === "queued";
 }
@@ -19,13 +20,13 @@ function useRefining() {
 export function RefineCard({ project }: { project: Project }) {
   const { task, jobs } = useStore();
   // Both are about the shape, which the colours of the photos hide.
-  const open = (task: "refine" | "retouch") =>
+  const open = (task: "refine" | "mark" | "retouch") =>
     useStore.setState((s) => ({ shown: "merged", task, look: s.look === "photo" ? "clay" : s.look }));
   const busy = useRefining();
   const changes = changesText(project);
   const tried = Boolean(project.refined?.passes.length);
   return (
-    <section aria-label={t("Corrections")} className={task === "refine" || task === "retouch" ? "shown" : ""}>
+    <section aria-label={t("Corrections")} className={task === "refine" || task === "mark" || task === "retouch" ? "shown" : ""}>
       <h2>{t("Corrections")}</h2>
       {busy ? (
         <Progress job={jobs.refine!} label={t("Corrections")} onCancel={() => cancel("refine")} />
@@ -47,6 +48,11 @@ export function RefineCard({ project }: { project: Project }) {
             onClick={() => open("refine")}
           >
             {tried ? t("Show corrections") : t("Refine with Claude")}
+          </button>
+        )}
+        {task !== "mark" && (
+          <button className="quiet" onClick={() => open("mark")}>
+            {t("Mark with a pencil")}
           </button>
         )}
         {task !== "retouch" && (
@@ -108,7 +114,7 @@ function Start({ project }: { project: Project }) {
   // The photos decide the price, so it is asked for again when their matches change.
   const matches = project.photos.map((p) => `${p.id} ${p.tags.angle} ${p.match?.merged_revision} ${p.match?.sure}`);
   const key = [currentModel(project)!.revision, model, passes, fallback, ...matches].join();
-  const { value: cost, ready, error } = useLoaded(key, (signal) => client!.estimate(model, passes, fallback, signal));
+  const { value: cost, ready, error } = useLoaded(key, (signal) => client!.estimate(model, passes, fallback, false, signal));
   const photos = cost?.photos ?? 0;
   const settings = () => useStore.setState({ settingsOpen: true });
   return (
@@ -134,7 +140,7 @@ function Start({ project }: { project: Project }) {
           {error && <p className="error">{fromEngine(error)}</p>}
           {cost && photos === 0 && (
             <p className="warning">
-              {project.photos.length === 0
+              {photosOf(project, "person").length === 0
                 ? t("Add photos of the person first.")
                 : t("No photo is matched well enough yet. Match the photos first.")}
             </p>
@@ -186,15 +192,17 @@ function Start({ project }: { project: Project }) {
   );
 }
 
-function Pass({ pass, project }: { pass: RefinePass; project: Project }) {
+export function Pass({ pass, project }: { pass: RefinePass; project: Project }) {
   const busy = [useRefining(), useRebuilding()].some(Boolean);
   const later = project.refined!.passes.filter((p) => p.number >= pass.number).flatMap((p) => p.fixes).filter((f) => f.on);
   const by = Object.entries(MODELS).find(([id]) => pass.model.startsWith(id))?.[1].name ?? pass.model;
   return (
     <div className="pass" role="group" aria-label={t("Pass {n}", { n: pass.number })}>
       <h3>
-        {t("Pass {n}", { n: pass.number })} <small>{`${by}, ${money(pass.dollars)}`}</small>
+        {pass.marked ? t("Pass {n}, marked place", { n: pass.number }) : t("Pass {n}", { n: pass.number })}{" "}
+        {!madeHere(pass) && <small>{`${by}, ${money(pass.dollars)}`}</small>}
       </h3>
+      {pass.wish && <p className="hint">{t("You wrote: “{wish}”", { wish: pass.wish })}</p>}
       <p className="hint">
         {passSummary(pass)}
         {pass.verdict_reason && ` “${pass.verdict_reason}”`}
@@ -217,7 +225,7 @@ function Pass({ pass, project }: { pass: RefinePass; project: Project }) {
           <dl>
             {pass.scores.map((s) => (
               <div key={s.region} className="score">
-                <dt>{t(s.region as "overall")}</dt>
+                <dt>{s.region === "area" ? t("marked place") : t(s.region as "overall")}</dt>
                 <dd>
                   {t("{n} of 10", { n: s.score })} <small>{s.note}</small>
                 </dd>
@@ -252,7 +260,7 @@ function Correction({ fix, project }: { fix: Fix; project: Project }) {
             {fix.reason}
             {photo && ` ${t("Seen in: {angle}.", { angle: t(ANGLES[photo.tags.angle]).toLowerCase() })}`}
           </small>
-          {off ? <small>{off}</small> : fix.on && !fix.measured && <small>{t("Can't be confirmed by measuring.")}</small>}
+          {off ? <small>{off}</small> : fix.on && !fix.measured && fix.change !== "even" && <small>{t("Can't be confirmed by measuring.")}</small>}
         </span>
       </label>
       {fix.on && <Strength key={project.refined!.revision} fix={fix} busy={busy} />}
@@ -275,7 +283,7 @@ function Strength({ fix, busy }: { fix: Fix; busy: boolean }) {
         aria-label={t("Strength of {name}", { name: title(fix) })}
         aria-valuetext={`${num(mm, 1)} mm`}
         min={0.1}
-        max={MOST_MM}
+        max={mostMm(fix)}
         step={0.1}
         value={mm}
         disabled={busy}

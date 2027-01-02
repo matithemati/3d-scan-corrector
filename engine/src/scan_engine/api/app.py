@@ -239,13 +239,22 @@ def create_app(token: str, origins: list[str] | None = None) -> FastAPI:
             raise HTTPException(400, str(e)) from None
 
     @app.get("/project/refinement/estimate", operation_id="estimateRefinement")
-    def estimate(model: ClaudeModel, passes: int = Query(ge=1, le=5), fallback: bool = True) -> Estimate:
-        from ..ai.refine import cost, taking_part
+    def estimate(
+        model: ClaudeModel, passes: int = Query(ge=1, le=5), fallback: bool = True, marked: bool = False
+    ) -> Estimate:
+        """For a marked place, which photos show it only turns out later, so this is the most it can be."""
+        from ..ai.marked import MOST_VIEWS
+        from ..ai.refine import cost, cost_marked, taking_part, usable
 
         try:
-            photos = taking_part(store().photos(), store().current()[1])
+            photos, revision = store().photos(), store().current()[1]
         except ProjectError as e:
             raise HTTPException(400, str(e)) from e
+        if marked:
+            count = min(MOST_VIEWS, len(usable(photos, revision)))
+            usual, most = cost_marked(count, model, fallback)
+            return Estimate(photos=count, usual_dollars=usual, most_dollars=most)
+        photos = taking_part(photos, revision)
         usual, most = cost(photos, model, passes, fallback)
         return Estimate(photos=len(photos), usual_dollars=usual, most_dollars=most)
 

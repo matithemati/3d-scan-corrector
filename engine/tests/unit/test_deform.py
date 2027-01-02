@@ -13,11 +13,13 @@ from scan_engine.geometry.deform import (
     MOST_PER_CHANGE_MM,
     PAIRED,
     STEEPEST,
-    Change,
+    Adjustment,
+    Area,
     DeformError,
     Edit,
     Frame,
-    Region,
+    Mask,
+    Place,
     Stroke,
     apply,
     field_of,
@@ -40,7 +42,7 @@ def scene():
     assert marks is not None
     a = np.linspace(0, 2 * np.pi, 60, endpoint=False)
     seam = HEAD + np.column_stack([75 * np.cos(a), 90 * np.sin(a), np.full(60, 40.0)])
-    return Frame(marks.points, HEAD, seam), mesh, used
+    return Frame(marks.points, HEAD, seam, mesh), mesh, used
 
 
 def outline_edit(mm=3.0):
@@ -50,8 +52,8 @@ def outline_edit(mm=3.0):
 
 
 def every_edit():
-    for region in get_args(Region):
-        for change in get_args(Change):
+    for region in get_args(Place):
+        for change in get_args(Adjustment):
             if region in ("spot", "seam") or change in ("smooth", "sharpen", "match_outline"):
                 continue
             if change in ("apart", "together") and region not in PAIRED:
@@ -256,3 +258,84 @@ def test_the_preview_in_the_app_shows_the_same():
         stroke = Stroke(np.array(case["points"], float), np.array(case["ways"], float), case["radius"], 1.0)
         found = stroke_field(stroke).displace(np.array(case["at"], float), case["amount"]) - case["at"]
         np.testing.assert_allclose(found, case["move"], atol=2e-4)
+
+
+def marked(at, radius=8.0, wide=18.0):
+    """What a pencil leaves when it fills a round place."""
+    _, mesh, _ = scene()
+    middle = mesh.vertices[np.linalg.norm(mesh.vertices - (HEAD + at), axis=1).argmin()]
+    return Area(mesh.vertices[np.linalg.norm(mesh.vertices - middle, axis=1) < wide], radius), middle
+
+
+CHEEK, FOREHEAD, SIDE = (45, -20, 70), (10, 60, 85), (80, -5, 0)
+
+
+@pytest.mark.parametrize("at", [CHEEK, FOREHEAD, SIDE])
+def test_nothing_outside_a_marked_area_moves(at):
+    frame, mesh, _ = scene()
+    area, middle = marked(at)
+    outside = np.linalg.norm(mesh.vertices[:, None] - area.points[None], axis=2).min(axis=1) >= 8
+    edge = Edit("area", "match_outline", mm=99, area=area, points=area.points[:12], moves=np.ones((12, 3)))
+    edits = [edge, Edit("spot", "raise", mm=99, area=area, points=middle[None])]
+    for change in get_args(Adjustment) + ("even",):
+        if change not in ("match_outline", "apart", "together"):
+            edits.append(Edit("area", change, mm=99, area=area))
+    # Earlier changes have shifted the surface, which must not shift what is marked.
+    for earlier in ([], [Edit("nose", "forward", mm=3), Edit("jaw", "apart", mm=3)]):
+        before = apply(frame, earlier, mesh.vertices, mesh.faces)
+        for edit in edits:
+            after = apply(frame, [*earlier, edit], mesh.vertices, mesh.faces)
+            np.testing.assert_array_equal(after[outside], before[outside], err_msg=edit.change)
+            moved = np.linalg.norm(after - before, axis=1).max()
+            assert moved > (0.02 if edit.change in ("smooth", "sharpen", "even") else 0.5), edit.change
+            if edit.change != "sharpen":  # whoever applies that checks for it
+                assert not crossing_faces(Mesh(after, mesh.faces)).any(), edit.change
+
+
+def test_fuller_means_away_from_the_body_wherever_the_mark_is():
+    frame, mesh, _ = scene()
+    for at in (CHEEK, FOREHEAD, SIDE):
+        area, middle = marked(at)
+        after = apply(frame, [Edit("area", "fuller", mm=2, area=area)], mesh.vertices, mesh.faces)
+        i = np.linalg.norm(mesh.vertices - middle, axis=1).argmin()
+        out = (mesh.vertices[i] - HEAD) / np.linalg.norm(mesh.vertices[i] - HEAD)
+        assert (after - mesh.vertices)[i] @ out > 1.5
+
+
+def test_a_lump_is_evened_out():
+    frame, mesh, _ = scene()
+    for height in (4.0, -4.0):
+        area, middle = marked(FOREHEAD, wide=22)
+        out = (middle - HEAD) / np.linalg.norm(middle - HEAD)
+        lump = height * np.exp(-((mesh.vertices - middle) ** 2).sum(axis=1) / 9.0**2)
+        bumpy = Mesh(mesh.vertices + lump[:, None] * out, mesh.faces)
+        place = Frame(frame.landmarks, HEAD, frame.seam, bumpy)
+        edit = Edit("area", "even", mm=15, area=area)
+        even = apply(place, [edit], bumpy.vertices, mesh.faces)
+        i = np.linalg.norm(mesh.vertices - middle, axis=1).argmin()
+        assert abs((even - mesh.vertices)[i] @ out) < 0.3 * abs(height)
+        # Weaker, and it goes only part of the way.
+        edit.mm = 1.0
+        part = apply(place, [edit], bumpy.vertices, mesh.faces)
+        assert np.linalg.norm(part - bumpy.vertices, axis=1).max() == pytest.approx(1.0)
+
+
+def test_marks_that_make_no_sense():
+    frame, _, _ = scene()
+    with pytest.raises(DeformError, match="Nothing of the model"):
+        Mask(frame, Area(HEAD[None] + 500.0, 10.0))
+    with pytest.raises(DeformError, match="Nothing is marked"):
+        field_of(frame, Edit("area", "raise"))
+
+
+def test_thick_and_thin_strokes_together():
+    frame, mesh, _ = scene()
+    v = mesh.vertices
+    places = np.stack([v[np.linalg.norm(v - (HEAD + at), axis=1).argmin()] for at in (CHEEK, FOREHEAD)])
+    away = np.linalg.norm(v[:, None] - places[None], axis=2)
+    mask = Mask(frame, Area(places, np.array([6.0, 15.0])))
+    marked = np.zeros(len(v), bool)
+    marked[mask.inside] = True
+    np.testing.assert_array_equal(marked, (away[:, 0] < 6) | (away[:, 1] < 15))
+    weight = mask.weight(v)
+    assert (weight[~marked] == 0).all() and weight[away[:, 1] < 2].min() > 0.9

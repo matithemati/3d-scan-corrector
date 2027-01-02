@@ -2,6 +2,7 @@ import type { Project } from "@scan/api-types";
 import { useEffect, useState } from "react";
 import { fromEngine, num, t } from "../../i18n";
 import { type CurrentModel, currentTexture, paintable } from "./geometry";
+import { photosOf } from "./parts";
 import { ANGLES } from "./Photos";
 import { Progress } from "./Progress";
 import { cancel, paintModel, useStore } from "./store";
@@ -77,7 +78,7 @@ export function ColourStage({ project, current }: { project: Project; current: C
           )}
           {usable.length === 0 ? (
             <p className="warning">
-              {project.photos.length === 0
+              {photosOf(project, "person").length === 0
                 ? t("Add photos of the person first.")
                 : t("No photo is matched well enough yet. Match the photos first.")}
             </p>
@@ -96,7 +97,7 @@ export function ColourStage({ project, current }: { project: Project; current: C
                   </span>
                 </label>
               ))}
-              {usable.length < project.photos.length && (
+              {usable.length < photosOf(project, "person").length && (
                 <p className="hint">{t("Only photos that match the model well can be used.")}</p>
               )}
             </fieldset>

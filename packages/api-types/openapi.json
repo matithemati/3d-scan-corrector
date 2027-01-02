@@ -236,7 +236,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PhotoTags"
+                "$ref": "#/components/schemas/PhotoTags-Input"
               }
             }
           }
@@ -553,6 +553,7 @@
     "/project/refinement/estimate": {
       "get": {
         "summary": "Estimate",
+        "description": "For a marked place, which photos show it only turns out later, so this is the most it can be.",
         "operationId": "estimateRefinement",
         "parameters": [
           {
@@ -587,6 +588,16 @@
               "type": "boolean",
               "default": true,
               "title": "Fallback"
+            }
+          },
+          {
+            "name": "marked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Marked"
             }
           }
         ],
@@ -648,6 +659,9 @@
                     "$ref": "#/components/schemas/RefineRequest"
                   },
                   {
+                    "$ref": "#/components/schemas/EvenRequest"
+                  },
+                  {
                     "$ref": "#/components/schemas/AdjustRequest"
                   },
                   {
@@ -669,6 +683,7 @@
                     "import_photos": "#/components/schemas/ImportPhotosRequest",
                     "match_photos": "#/components/schemas/MatchPhotosRequest",
                     "refine": "#/components/schemas/RefineRequest",
+                    "even": "#/components/schemas/EvenRequest",
                     "adjust": "#/components/schemas/AdjustRequest",
                     "rebuild": "#/components/schemas/RebuildRequest",
                     "paint": "#/components/schemas/PaintRequest"
@@ -1161,6 +1176,26 @@
         ],
         "title": "Estimate"
       },
+      "EvenRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "even",
+            "title": "Kind"
+          },
+          "area": {
+            "$ref": "#/components/schemas/MarkedArea"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "area"
+        ],
+        "title": "EvenRequest",
+        "description": "Evens out a place that the user marked, on this computer."
+      },
       "ExportRequest": {
         "properties": {
           "kind": {
@@ -1476,7 +1511,8 @@
               "jaw",
               "chin",
               "spot",
-              "seam"
+              "seam",
+              "area"
             ],
             "title": "Region"
           },
@@ -1499,7 +1535,8 @@
               "flatter",
               "match_outline",
               "smooth",
-              "sharpen"
+              "sharpen",
+              "even"
             ],
             "title": "Change"
           },
@@ -1632,6 +1669,16 @@
             "type": "number",
             "title": "Radius",
             "default": 12.0
+          },
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkedArea"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -1653,7 +1700,8 @@
           "user_mm",
           "points",
           "moves",
-          "radius"
+          "radius",
+          "area"
         ],
         "title": "Fix",
         "description": "One correction with everything needed to repeat it."
@@ -1668,7 +1716,7 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 4.0,
+                "maximum": 15.0,
                 "minimum": 0.1
               },
               {
@@ -1744,6 +1792,16 @@
             "maxItems": 50,
             "minItems": 1,
             "title": "Paths"
+          },
+          "of": {
+            "type": "string",
+            "enum": [
+              "person",
+              "hands",
+              "shoes"
+            ],
+            "title": "Of",
+            "default": "person"
           }
         },
         "additionalProperties": false,
@@ -1869,6 +1927,25 @@
           "saved"
         ],
         "title": "KeyStatus"
+      },
+      "MarkedArea": {
+        "properties": {
+          "strokes": {
+            "items": {
+              "$ref": "#/components/schemas/PencilStroke"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Strokes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "strokes"
+        ],
+        "title": "MarkedArea"
       },
       "MatchPhotosRequest": {
         "properties": {
@@ -2215,6 +2292,52 @@
         ],
         "title": "PaintRequest"
       },
+      "PencilStroke": {
+        "properties": {
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 100000.0,
+                  "minimum": -100000.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "maxItems": 6000,
+            "minItems": 1,
+            "title": "Points"
+          },
+          "radius": {
+            "type": "number",
+            "maximum": 40.0,
+            "minimum": 2.0,
+            "title": "Radius"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "points",
+          "radius"
+        ],
+        "title": "PencilStroke",
+        "description": "Marks everything within `radius` of these places on the surface. Where a stroke went around a place,\nthey also fill it."
+      },
       "Photo": {
         "properties": {
           "id": {
@@ -2234,7 +2357,7 @@
             "title": "Height"
           },
           "tags": {
-            "$ref": "#/components/schemas/PhotoTags"
+            "$ref": "#/components/schemas/PhotoTags-Output"
           },
           "confirmed": {
             "type": "boolean",
@@ -2254,6 +2377,16 @@
               }
             ],
             "title": "Focal 35Mm"
+          },
+          "of": {
+            "type": "string",
+            "enum": [
+              "person",
+              "hands",
+              "shoes"
+            ],
+            "title": "Of",
+            "default": "person"
           },
           "match": {
             "anyOf": [
@@ -2277,6 +2410,7 @@
           "confirmed",
           "face_px",
           "focal_35mm",
+          "of",
           "match"
         ],
         "title": "Photo"
@@ -2518,7 +2652,7 @@
         "title": "PhotoPin",
         "description": "The same spot on the model (millimetres) and in the photo (pixels)."
       },
-      "PhotoTags": {
+      "PhotoTags-Input": {
         "properties": {
           "angle": {
             "type": "string",
@@ -2540,6 +2674,16 @@
               "full_body"
             ],
             "title": "Framing"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "both"
+            ],
+            "title": "Side",
+            "default": "both"
           }
         },
         "additionalProperties": false,
@@ -2547,6 +2691,49 @@
         "required": [
           "angle",
           "framing"
+        ],
+        "title": "PhotoTags"
+      },
+      "PhotoTags-Output": {
+        "properties": {
+          "angle": {
+            "type": "string",
+            "enum": [
+              "front",
+              "left_three_quarter",
+              "right_three_quarter",
+              "left_profile",
+              "right_profile",
+              "back"
+            ],
+            "title": "Angle"
+          },
+          "framing": {
+            "type": "string",
+            "enum": [
+              "close_up",
+              "upper_body",
+              "full_body"
+            ],
+            "title": "Framing"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "both"
+            ],
+            "title": "Side",
+            "default": "both"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "angle",
+          "framing",
+          "side"
         ],
         "title": "PhotoTags"
       },
@@ -3007,6 +3194,16 @@
           "dollars": {
             "type": "number",
             "title": "Dollars"
+          },
+          "marked": {
+            "type": "boolean",
+            "title": "Marked",
+            "default": false
+          },
+          "wish": {
+            "type": "string",
+            "title": "Wish",
+            "default": ""
           }
         },
         "additionalProperties": false,
@@ -3020,7 +3217,9 @@
           "error_after",
           "verdict",
           "verdict_reason",
-          "dollars"
+          "dollars",
+          "marked",
+          "wish"
         ],
         "title": "RefinePass"
       },
@@ -3063,6 +3262,22 @@
             ],
             "title": "Language",
             "default": "en"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkedArea"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wish": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Wish",
+            "default": ""
           }
         },
         "additionalProperties": false,

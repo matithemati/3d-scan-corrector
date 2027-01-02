@@ -7,6 +7,9 @@ cross. Whoever applies them checks for that.
 
 Axes are those of a clean scan: x to the person's left, y up, z to the front. Regions are placed by the
 landmarks of the merged model, before any change, so a change means the same whatever came before it.
+
+The user can also mark a place with the pencil. A change that belongs to such an area is multiplied by its
+mask, which is exactly zero outside, so nothing else moves.
 """
 
 from __future__ import annotations
@@ -26,12 +29,17 @@ MOST_PER_CHANGE_MM = 4.0
 MOST_IN_ALL_MM = 8.0
 SMOOTH_MOST_MM = 2.0
 MOST_BY_HAND_MM = 15.0  # for everything together, once the user has taken over
+MOST_MARKED_MM = 8.0  # for one change of a place that the user has marked
+FADE_MOST_MM = 25.0  # how far inside a large marked area a change reaches its full strength
+EVEN_SIZE_MM = 4.0  # near the edge of an area that is evened out, only smaller bumps go
+MOST_EVEN_POINTS = 150_000
 SEAM_REACH_MM = 10.0
 
-Region = Literal[
+Place = Literal[
     "forehead", "brows", "eyes", "nose", "nose_bridge", "nose_tip", "nostrils", "jaw", "chin", "spot", "seam"
 ]
-Change = Literal[
+Region = Literal[Place, "area"]  # "area" is what the user marked
+Adjustment = Literal[
     "raise",
     "lower",
     "forward",
@@ -50,6 +58,7 @@ Change = Literal[
     "smooth",
     "sharpen",
 ]
+Change = Literal[Adjustment, "even"]  # "even" draws the surface afresh from what is around the area
 Side = Literal["both", "left", "right"]
 Reach = Literal["tight", "normal", "wide"]
 
@@ -77,7 +86,7 @@ MOVES: dict[str, tuple[float, float, float]] = {
     "to_persons_right": (-1, 0, 0),
 }
 RESIZES = {"widen": (0, 1.0), "narrow": (0, -1.0), "lengthen": (1, 1.0), "shorten": (1, -1.0)}
-SURFACE = {"smooth", "sharpen"}  # these work on the surface itself and are not measured in photos
+SURFACE = {"smooth", "sharpen", "even"}  # these work on the surface itself and are not measured in photos
 
 
 class DeformError(ValueError):
@@ -91,6 +100,25 @@ class Frame:
     landmarks: Vec  # (478, 3), nan where unknown
     head: Vec
     seam: Vec  # (N, 3)
+    mesh: Mesh | None = None  # needed for changes of a marked area
+
+
+@dataclass(slots=True)
+class Area:
+    """What the user marked with the pencil: everything within its radius of each of these places."""
+
+    points: Vec
+    radius: Vec | float  # one for each place, or the same for all
+
+    def __post_init__(self) -> None:
+        self.radius = np.broadcast_to(np.asarray(self.radius, float), len(self.points))
+
+    def thickness(self) -> float:
+        return float(np.median(self.radius))
+
+    def box(self) -> tuple[Vec, Vec]:
+        r = np.asarray(self.radius)[:, None]
+        return (self.points - r).min(axis=0), (self.points + r).max(axis=0)
 
 
 @dataclass(slots=True)
@@ -106,6 +134,7 @@ class Edit:
     points: Vec | None = None
     moves: Vec | None = None
     radius: float = 12.0
+    area: Area | None = None  # nothing outside it moves
 
 
 @dataclass(slots=True)
@@ -157,11 +186,100 @@ class _Part:
         return _bump(((beyond / self.fade) ** 2).sum(axis=1))
 
 
+class Mask:
+    """How strongly each place takes part in a change of a marked area: not at all outside, fully inside,
+    and with a smooth transition in between. Places are those of the model before any change."""
+
+    def __init__(self, frame: Frame, area: Area) -> None:
+        from scipy.spatial import cKDTree
+
+        if frame.mesh is None:
+            raise DeformError("A marked area needs the model")
+        self.radius = area.thickness()
+        self.low, self.high = area.box()
+        radius = np.asarray(area.radius)
+        self.pencils = [(float(r), cKDTree(area.points[radius == r])) for r in np.unique(radius)]
+        every = frame.mesh.vertices
+        room = FADE_MOST_MM
+        near = ((every > self.low - room) & (every < self.high + room)).all(axis=1)
+        inside = near.copy()
+        inside[near] = self._under(every[near]) > 0
+        self.inside = np.flatnonzero(inside)
+        if not len(self.inside):
+            raise DeformError("Nothing of the model is marked")
+        outside = every[near & ~inside]
+        self.around = cKDTree(outside) if len(outside) else None
+        self.points = every[self.inside]
+        self.fade = FADE_MOST_MM
+        if self.around is not None:
+            deepest = float(self.around.query(self.points, workers=-1)[0].max())
+            self.fade = float(np.clip(deepest, 1.0, FADE_MOST_MM))
+
+    def _under(self, p: Vec) -> Vec:
+        """How far under the pencil each place is: 0 at its edge, 1 in the middle of a stroke."""
+        out = np.zeros(len(p))
+        for r, tree in self.pencils:
+            off = tree.query(p, distance_upper_bound=r, workers=-1)[0]
+            out = np.maximum(out, 1 - np.minimum(off / r, 1))
+        return out
+
+    def weight(self, p: Vec) -> Vec:
+        out = np.zeros(len(p))
+        near = np.flatnonzero(((p > self.low) & (p < self.high)).all(axis=1))
+        if not len(near):
+            return out
+        under = self._under(p[near])
+        near, share = near[under > 0], under[under > 0] / 0.4
+        if self.around is not None and len(near):
+            share = np.minimum(share, self.around.query(p[near], workers=-1)[0] / self.fade)
+        t = np.clip(share, 0, 1)
+        out[near] = t * t * (3 - 2 * t)
+        return out
+
+    def outwards(self, frame: Frame) -> Callable[[Vec], Vec]:
+        """The direction away from the body, which changes slowly across the area."""
+        from scipy.spatial import cKDTree
+
+        assert frame.mesh is not None
+        marked = np.zeros(len(frame.mesh.vertices), bool)
+        marked[self.inside] = True
+        faces = frame.mesh.faces[marked[frame.mesh.faces].any(axis=1)]
+        faces = faces[:: max(1, len(faces) // 20_000)]
+        corners = frame.mesh.vertices[faces]
+        cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        middle = corners.mean(axis=1)
+        some = slice(None, None, max(1, len(middle) // 400))
+        places = middle[some]
+        reach = max(self.radius, 8.0)
+        ways = np.empty_like(places)
+        for i, (place, own) in enumerate(zip(places, cross[some], strict=True)):
+            pull = _bump(((middle - place) ** 2).sum(axis=1) / (2 * reach) ** 2)
+            # The other side of a thin part, such as an ear, faces the other way.
+            ways[i] = (pull * (cross @ own > 0)) @ cross
+        ways /= np.maximum(np.linalg.norm(ways, axis=1, keepdims=True), 1e-12)
+        tree, count = cKDTree(places), min(12, len(places))
+
+        def at(p: Vec) -> Vec:
+            gap, k = tree.query(p, k=count)
+            gap, k = gap.reshape(len(p), count), k.reshape(len(p), count)
+            pull = np.exp(-((gap**2 - gap[:, :1] ** 2) / reach**2))
+            way = np.einsum("ij,ijk->ik", pull, ways[k])
+            return np.asarray(way / np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 0.5))
+
+        return at
+
+
 def _parts(frame: Frame, edit: Edit) -> list[_Part]:
     if edit.region == "spot":
         if edit.points is None:
             raise DeformError("A spot needs a place")
         return [_Part(edit.points[0], np.zeros(3), np.full(3, edit.radius), 0.0)]
+    if edit.region == "area":
+        # Its mask says where it ends, so until there it counts as a whole.
+        if edit.area is None:
+            raise DeformError("Nothing is marked")
+        low, high = edit.area.box()
+        return [_Part((low + high) / 2, (high - low) / 2, np.ones(3), 0.0)]
     numbers, fade = PLACES[edit.region]
     points = frame.landmarks[numbers]
     points = points[np.isfinite(points[:, 0])]
@@ -179,8 +297,26 @@ def _parts(frame: Frame, edit: Edit) -> list[_Part]:
     return out
 
 
-def field_of(frame: Frame, edit: Edit) -> Field:
-    """The displacement a change stands for. Not for `smooth` and `sharpen`."""
+def field_of(frame: Frame, edit: Edit, mask: Mask | None = None) -> Field:
+    """The displacement a change stands for. Not for those of the surface."""
+    if edit.area is None:
+        return _whole_field(frame, edit, None)
+    mask = mask or Mask(frame, edit.area)
+    whole = _whole_field(frame, edit, mask)
+
+    def at(p: Vec) -> Vec:
+        return np.asarray(whole.at(p) * mask.weight(p)[:, None])
+
+    low, high = np.maximum(whole.low, mask.low), np.minimum(whole.high, mask.high)
+    if (low >= high).any():
+        raise DeformError("This lies outside the marked area")
+    # The box is mostly air, so look at the surface and close to it.
+    count = 6000
+    places = mask.points[np.linspace(0, len(mask.points) - 1, count).astype(int)]
+    return _field(at, low, high, places + 2.0 * (_spread(count) - 0.5))
+
+
+def _whole_field(frame: Frame, edit: Edit, mask: Mask | None) -> Field:
     if edit.change == "match_outline":
         return _outline_field(edit)
     if edit.region == "seam":
@@ -206,6 +342,9 @@ def field_of(frame: Frame, edit: Edit) -> Field:
                 raise DeformError("This part has no size in that direction")
             return lambda p: stretch(p) * (sense / size)
         sense = 1.0 if edit.change == "fuller" else -1.0
+        if mask is not None:
+            outwards = mask.outwards(frame)
+            return lambda p: sense * part.weight(p)[:, None] * outwards(p)
 
         def swell(p: Vec) -> Vec:
             out = p - frame.head
@@ -292,10 +431,19 @@ def _spread(count: int) -> Vec:
     return np.asarray(qmc.Halton(3, scramble=False).random(count))
 
 
-def _surface(frame: Frame, edit: Edit, vertices: Vec, faces: Faces) -> Vec:
-    """Smooth away bumps, or deepen what is there."""
+def _surface(frame: Frame, edit: Edit, vertices: Vec, faces: Faces, start: Vec) -> Vec:
+    """Smooth away bumps, or deepen what is there. `start` is the model before any change."""
     from scipy.spatial import cKDTree
 
+    if edit.area is not None:
+        mask = Mask(frame, edit.area).weight(start)
+        if edit.change == "even":
+            return _evened(vertices, faces, mask, edit.mm)
+        if edit.region == "spot":
+            mask *= _parts(frame, edit)[0].weight(start)
+        size = float(np.clip(edit.area.thickness() / 2, 2.0, 5.0)) if edit.change == "smooth" else 2.0
+        most = min(edit.mm, SMOOTH_MOST_MM if edit.change == "smooth" else 1.0)
+        return _relax(vertices, faces, mask, size, most, deepen=edit.change == "sharpen")
     if edit.region == "seam":
         gap = cKDTree(frame.seam).query(vertices, distance_upper_bound=SEAM_REACH_MM)[0]
         weight = _bump(np.minimum(gap / SEAM_REACH_MM, 1.0) ** 2)
@@ -338,14 +486,78 @@ def _relax(vertices: Vec, faces: Faces, weight: Vec, size: float, most: float, d
     return out
 
 
+def _evened(vertices: Vec, faces: Faces, weight: Vec, most: float) -> Vec:
+    """Replaces a part of the surface by the smoothest one that continues what is around it, like a skin
+    stretched over the gap. No point moves by more than `most`."""
+    from scipy.sparse import coo_matrix, diags
+    from scipy.sparse.linalg import splu
+
+    free = weight > 0
+    if free.sum() > MOST_EVEN_POINTS:
+        raise DeformError("The marked area is too large")
+    near = free
+    for _ in range(2):  # the surface around it decides how it goes on inside
+        grown = np.zeros(len(vertices), bool)
+        grown[faces[near[faces].any(axis=1)]] = True
+        near = grown | near
+    part = np.flatnonzero(near)
+    inner = (np.cumsum(near) - 1)[faces[near[faces].all(axis=1)]]
+    if not len(inner) or not free.any():
+        return vertices
+    points, n = vertices[part], len(part)
+    i: list[NDArray[np.int64]] = []
+    j: list[NDArray[np.int64]] = []
+    w: list[Vec] = []
+    area = np.zeros(n)
+    for c in range(3):
+        a, b, o = inner[:, c], inner[:, (c + 1) % 3], inner[:, (c + 2) % 3]
+        u, v = points[a] - points[o], points[b] - points[o]
+        double = np.linalg.norm(np.cross(u, v), axis=1)
+        # Slivers would outweigh everything else.
+        cot = np.clip((u * v).sum(axis=1) / np.maximum(double, 1e-9), 0.05, 5.0) / 2
+        i += [a.astype(np.int64), b.astype(np.int64)]
+        j += [i[-1], i[-2]]
+        w += [cot, cot]
+        np.add.at(area, a, double / 6)
+    links = coo_matrix((np.concatenate(w), (np.concatenate(i), np.concatenate(j))), shape=(n, n)).tocsr()
+    bend = diags(np.asarray(links.sum(axis=1)).ravel()) - links
+    area = np.maximum(area, 1e-3 * area.mean())
+    stiff = (bend @ diags(1 / area) @ bend).tocsr()
+    f = np.flatnonzero(free[part])
+    fixed = np.flatnonzero(~free[part])
+    share = weight[part][f]
+    hold = area[f] / EVEN_SIZE_MM**4 * ((1 - share) / np.maximum(share, 1e-3)) ** 2
+    left = (stiff[f][:, f] + diags(hold)).tocsc()
+    right = hold[:, None] * points[f] - stiff[f][:, fixed] @ points[fixed]
+    move = splu(left, permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}).solve(right) - points[f]
+    move *= np.minimum(1.0, most / np.maximum(np.linalg.norm(move, axis=1), 1e-9))[:, None]
+    out = vertices.copy()
+    out[part[f]] += move
+    return out
+
+
+def most_of(edit: Edit) -> float:
+    """The largest amount in mm that makes sense, apart from what the shape itself allows."""
+    if edit.change == "even":
+        return MOST_BY_HAND_MM
+    if edit.change in SURFACE:
+        return SMOOTH_MOST_MM
+    return MOST_PER_CHANGE_MM if edit.area is None else MOST_MARKED_MM
+
+
 def apply(frame: Frame, edits: list[Edit], vertices: Vec, faces: Faces) -> Vec:
     """All changes in order. Each is limited to what its field allows."""
+    start = vertices
     for edit in edits:
         if edit.change in SURFACE:
-            vertices = _surface(frame, edit, vertices, faces)
+            vertices = _surface(frame, edit, vertices, faces, start)
+            continue
+        field = field_of(frame, edit)
+        mm = min(edit.mm, field.most, most_of(edit))
+        if edit.area is None:
+            vertices = field.displace(vertices, mm)
         else:
-            field = field_of(frame, edit)
-            vertices = field.displace(vertices, min(edit.mm, field.most, MOST_PER_CHANGE_MM))
+            vertices = vertices + (field.displace(start, mm) - start)
     return vertices
 
 

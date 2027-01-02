@@ -56,6 +56,15 @@ def plan(*fixes: dict[str, Any]) -> Reply:
     return message({"scores": [{"region": "nose", "score": 6, "note": "too short"}], "fixes": list(fixes)})
 
 
+def marked_fix(change: str, mm: float = 3.0, view: int = 1, **more: Any) -> dict[str, Any]:
+    usual = {"where": "whole", "reach": "normal", "confidence": "high", "spot": None}
+    return usual | {"change": change, "mm": mm, "view": view, "reason": "This place looks different."} | more
+
+
+def marked_plan(*fixes: dict[str, Any]) -> Reply:
+    return message({"score": 4, "note": "too flat", "fixes": list(fixes)})
+
+
 def pictures(request: dict[str, Any]) -> list[str]:
     blocks = request["messages"][0]["content"]
     return [b["source"]["data"] for b in blocks if b["type"] == "image"]
@@ -101,7 +110,7 @@ class FakeClaude:
                 if not self._allowed():
                     return
                 fake.requests.append(request)
-                if "scores" in json.dumps(request["output_config"]):
+                if '"fixes"' in json.dumps(request["output_config"]):
                     fake.scan = "".join(pictures(request)[1:2])
                 reply = fake.replies.pop(0) if fake.replies else fake.always
                 assert reply is not None, "one request more than expected"
@@ -131,8 +140,11 @@ if __name__ == "__main__":
     fake = FakeClaude()
 
     def helpful(request: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-        if "scores" not in json.dumps(request["output_config"]):
+        form = json.dumps(request["output_config"])
+        if '"fixes"' not in form:
             return fake.prefers("after")(request)
+        if '"scores"' not in form:
+            return marked_plan(marked_fix("fuller"))(request)
         if "Tried before" in json.dumps(request["messages"]):
             return plan()(request)
         return plan(fix("jaw", "apart", 2.0), fix("chin", "apart"))(request)

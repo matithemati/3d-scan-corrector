@@ -11,7 +11,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -22,8 +22,10 @@ from ..api.schemas import (
     CleanScan,
     Detected,
     Diagnostics,
+    EvenRequest,
     ExportedModel,
     ExportRequest,
+    Fix,
     ImportPhotosRequest,
     ImportScanRequest,
     MatchPhotosRequest,
@@ -43,20 +45,25 @@ from ..api.schemas import (
     Role,
     Scan,
     ScanSettings,
+    Subject,
     Texture,
     Touch,
 )
 from ..project.store import Store, beside, new_id
 
 if TYPE_CHECKING:
+    from ..ai.marked import Marked
     from ..ai.refine import Head, Seen, State
+    from ..geometry.deform import Edit
     from ..geometry.hand import Hand
     from ..geometry.mesh import Mesh
+    from ..geometry.shoe import Shoe
     from ..geometry.texture import Unwrapped
     from ..vision.camera import Pose
+    from ..vision.close_ups import HandPhoto
     from ..vision.paint import Painter, Shot
     from ..vision.render import Renderer
-    from ..vision.shoes import Worn
+    from ..vision.shoes import Glimpse, Worn
 
 
 FEET_MM = 130.0  # new shoes are shown in as much detail as the head
@@ -566,20 +573,39 @@ def _deliver(draft: Path, target: Path) -> None:
         os.replace(beside(target), target)
 
 
+def _side(
+    rgb: NDArray[np.uint8], focal: float | None, of: Subject
+) -> Literal["left", "right", "both"] | None:
+    """Which hands or shoes a close-up shows. None if it shows none that can be used."""
+    from ..geometry.shoe import ordinary
+    from ..vision.close_ups import ShoePhoto, focal_px, hands_in, shoe_in, side_of, smaller
+
+    if of == "hands":
+        sides = {h.left for h in hands_in(rgb)}
+        return None if not sides else "both" if len(sides) > 1 else "left" if True in sides else "right"
+    small = smaller(rgb)
+    found = shoe_in(
+        ShoePhoto(small, focal_px(small.shape[1], small.shape[0], focal), None, 0), ordinary(265, 98)
+    )
+    return side_of(found) if found else None
+
+
 def import_photos(req: ImportPhotosRequest, ctx: Context) -> None:
     from PIL import Image
 
     from ..vision.photos import PhotoError, load_photo, look_at
 
     ctx.store.photo_dir.mkdir(exist_ok=True)
-    have = {p.id for p in ctx.store.photos()}
+    have = {p.id: p for p in ctx.store.photos()}
     added = 0
     for i, path in enumerate(req.paths):
         name = Path(path).name
         ctx.progress(i / len(req.paths), f"Looking at photo {i + 1} of {len(req.paths)}")
         try:
-            # The content names the photo, so adding one twice changes nothing.
-            photo_id = hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
+            # The content names the photo, so adding one twice changes nothing. One of the whole person
+            # can serve as one of the shoes too, without being lost where it was.
+            content = Path(path).read_bytes() + (b"" if req.of == "person" else req.of.encode())
+            photo_id = hashlib.sha256(content).hexdigest()[:16]
             if photo_id in have:
                 ctx.notes.append(f"{name}: already in the project")
                 continue
@@ -590,25 +616,36 @@ def import_photos(req: ImportPhotosRequest, ctx: Context) -> None:
         except OSError:
             ctx.notes.append(f"{name}: the file could not be opened")
             continue
-        seen = look_at(rgb)
+        if req.of == "person":
+            seen = look_at(rgb)
+            tags, sure, face_px = PhotoTags(angle=seen.angle, framing=seen.framing), seen.sure, seen.face_px
+        else:
+            side = _side(rgb, focal, req.of)
+            if side is None:
+                ctx.notes.append(
+                    f"{name}: no hand can be made out"
+                    if req.of == "hands"
+                    else f"{name}: no shoe stands out clearly from the ground"
+                )
+                continue
+            tags, sure, face_px = PhotoTags(angle="front", framing="close_up", side=side), True, 0
         shutil.copyfile(path, ctx.store.photo_dir / f"{photo_id}{Path(path).suffix.lower()}")
         for size, longest in (("view", 2048), ("thumb", 480)):
             small = Image.fromarray(rgb)
             small.thumbnail((longest, longest))
             small.save(ctx.store.photo_dir / f"{photo_id}-{size}.jpg", quality=90)
-        ctx.store.save_photo(
-            Photo(
-                id=photo_id,
-                source_name=name,
-                width=rgb.shape[1],
-                height=rgb.shape[0],
-                tags=PhotoTags(angle=seen.angle, framing=seen.framing),
-                confirmed=seen.sure,
-                face_px=seen.face_px,
-                focal_35mm=focal,
-            )
+        have[photo_id] = Photo(
+            id=photo_id,
+            source_name=name,
+            width=rgb.shape[1],
+            height=rgb.shape[0],
+            tags=tags,
+            confirmed=sure,
+            face_px=face_px,
+            focal_35mm=focal,
+            of=req.of,
         )
-        have.add(photo_id)
+        ctx.store.save_photo(have[photo_id])
         added += 1
     if added == 0:
         raise UserError("\n".join(["No photo was added.", *ctx.notes]))
@@ -624,7 +661,7 @@ def match_photos(req: MatchPhotosRequest, ctx: Context) -> None:
     if merged is None:
         raise UserError("Merge the scans first.")
     current, revision = ctx.store.current()
-    photos = ctx.store.photos()
+    photos = [p for p in ctx.store.photos() if p.of == "person"]
     if req.photo is not None:
         photos = [p for p in photos if p.id == req.photo]
         if not photos:
@@ -732,7 +769,8 @@ def _head(ctx: Context) -> Head:
         return bool(crossing_faces(type(part)(changed.vertices[used], part.faces)).any())
 
     model = Model(rays, points, centre, neck_of(mesh.vertices, centre, height))
-    return Head(mesh, model, Frame(points, centre, np.array(merged.seam)), crosses, _touches(ctx))
+    frame = Frame(points, centre, np.array(merged.seam), mesh)
+    return Head(mesh, model, frame, crosses, _touches(ctx))
 
 
 def _seen(ctx: Context, photos: list[Photo], head: Head) -> list[Seen]:
@@ -826,9 +864,36 @@ def _money(dollars: float) -> str:
     return f"${dollars:.2f}" if dollars >= 0.01 else "less than $0.01"
 
 
+def _anywhere(head: Head) -> Callable[[Mesh], bool]:
+    """Checks whatever has moved, as a marked place doesn't have to be on the head."""
+    from ..geometry.repair import crosses_after
+
+    return lambda changed: crosses_after(changed, (changed.vertices != head.mesh.vertices).any(axis=1))
+
+
+def _mark(head: Head, state: State, seen: list[Seen], req: RefineRequest) -> tuple[Marked, list[Seen]]:
+    """The place the user marked, and the photos that show it."""
+    from ..ai.marked import Marked, on_original, showing
+    from ..geometry.deform import DeformError
+
+    assert req.area is not None
+    try:
+        area, inside = on_original(head.frame, state.mesh, req.area)
+    except DeformError:
+        raise UserError("The pencil didn't mark anything on the model.") from None
+    found = showing(state.mesh, state.model.rays, seen, head.model.head, inside)
+    if not found:
+        raise UserError(
+            "No matched photo shows the marked place. It can still be evened out on this computer."
+        )
+    return Marked(area, inside, [view for _, view in found], " ".join(req.wish.split())), [
+        s for s, _ in found
+    ]
+
+
 def refine(req: RefineRequest, ctx: Context) -> None:
     from ..ai.claude import AiError, Claude
-    from ..ai.refine import cost, one_pass, shaped, state_of, taking_part
+    from ..ai.refine import cost, cost_marked, one_pass, shaped, state_of, taking_part, usable
 
     if ctx.secret is None:
         raise UserError("Add your Anthropic API key in the settings first.")
@@ -836,7 +901,7 @@ def refine(req: RefineRequest, ctx: Context) -> None:
     head = _head(ctx)
     revision = ctx.store.current()[1]
     everything = [p for p in ctx.store.photos() if p.match and _up_to_date(p, revision)]
-    using = taking_part(everything, revision)
+    using = usable(everything, revision) if req.area else taking_part(everything, revision)
     if not using:
         raise UserError("Match the photos with the model first. At least one has to match well.")
     old = ctx.store.refined()
@@ -845,9 +910,19 @@ def refine(req: RefineRequest, ctx: Context) -> None:
     seen = _seen(ctx, everything, head)
     part = [next(s for s in seen if s.photo.id == p.id) for p in using]
     ctx.progress(0.06, "Measuring the model against the photos")
-    state = state_of(head, shaped(head, [f for p in passes for f in p.fixes]), part)
+    marked = None
+    state = state_of(head, shaped(head, [f for p in passes for f in p.fixes]), [] if req.area else part)
+    if req.area:
+        head.crosses = _anywhere(head)
+        marked, part = _mark(head, state, part, req)
+        state = state_of(head, state.mesh, part)
     # What the user has agreed to, unless what is planned costs even less.
-    limit = min(req.most_dollars, cost(using, req.model, req.passes, req.fallback)[1])
+    most = (
+        cost_marked(len(part), req.model, req.fallback)
+        if marked
+        else cost(using, req.model, req.passes, req.fallback)
+    )[1]
+    limit = min(req.most_dollars, most)
     claude = Claude(ctx.secret, req.model, req.fallback, limit)
     stopped, problem = "All passes are done.", None
     for i in range(req.passes):
@@ -860,7 +935,7 @@ def refine(req: RefineRequest, ctx: Context) -> None:
             # Which version is shown first is a matter of chance, so that Claude can't have a habit.
             flip = bool(int(new_id(), 16) % 2)
             done, state, problem = one_pass(
-                head, part, state, passes, claude, new_id, flip, step, req.language
+                head, part, state, passes, claude, new_id, flip, step, req.language, marked
             )
         except AiError as e:
             problem = str(e)
@@ -886,16 +961,98 @@ def refine(req: RefineRequest, ctx: Context) -> None:
         ctx.notes.append(f"Stopped early. {problem}")
 
 
+def even(req: EvenRequest, ctx: Context) -> None:
+    """Evens out a place that the user marked. Nothing is sent anywhere."""
+    from ..ai.marked import area_of, on_original
+    from ..ai.refine import shaped
+    from ..geometry.deform import MOST_BY_HAND_MM, DeformError, Edit, apply
+
+    ctx.progress(0.05, "Loading the model")
+    head = _head(ctx)
+    refined = ctx.store.refined()
+    passes = list(refined.passes) if refined else []
+    earlier = [f for p in passes for f in p.fixes]
+    now = shaped(head, earlier)
+    ctx.progress(0.25, "Changing the shape")
+    try:
+        area, _ = on_original(head.frame, now, req.area)
+        edit = Edit("area", "even", mm=MOST_BY_HAND_MM, area=area_of(area))
+        # As if the earlier corrections were all there is, which is how it will be repeated.
+        untouched = apply(head.frame, _edits(earlier), head.mesh.vertices, head.mesh.faces)
+        flat = apply(head.frame, [*_edits(earlier), edit], head.mesh.vertices, head.mesh.faces)
+    except DeformError as e:
+        large = "too large" in str(e)
+        raise UserError(
+            "The marked place is too large. Mark a smaller one."
+            if large
+            else "The pencil didn't mark anything on the model."
+        ) from None
+    mm = round(float(np.linalg.norm(flat - untouched, axis=1).max()), 2)
+    if mm < 0.1:
+        raise UserError("This place is already even.")
+    fix = Fix(
+        id=new_id(),
+        region="area",
+        change="even",
+        side="both",
+        reach="normal",
+        photo=None,
+        confidence="high",
+        reason="",
+        asked_mm=mm,
+        mm=mm,
+        on=True,
+        outcome="kept",
+        measured=False,
+        area=area,
+    )
+    ctx.progress(0.45, "Checking the surface")
+    crosses = _anywhere(head)
+    for share in (1.0, 0.7, 0.4):
+        fix.mm = round(share * mm, 2)
+        mesh = shaped(head, [*earlier, fix])
+        if not crosses(mesh):
+            break
+    else:
+        raise UserError("This place can't be evened out without damaging the surface.")
+    ctx.progress(0.6, "Measuring the model against the photos")
+    revision = ctx.store.current()[1]
+    matched = [p for p in ctx.store.photos() if p.match and _up_to_date(p, revision)]
+    seen = _seen(ctx, matched, head)
+    passes.append(
+        RefinePass(
+            number=len(passes) + 1,
+            model="",
+            scores=[],
+            fixes=[fix],
+            error_before=0.0,
+            error_after=None,
+            verdict=None,
+            verdict_reason="",
+            dollars=0.0,
+            marked=True,
+        )
+    )
+    ctx.progress(0.8, "Saving")
+    paid = refined.dollars if refined else 0.0
+    _save_refined(ctx, head, mesh, seen, passes, refined.stopped if refined else "", paid)
+
+
+def _edits(fixes: list[Fix]) -> list[Edit]:
+    from ..ai.refine import edit_of
+
+    return [edit_of(f) for f in fixes if f.on]
+
+
 def adjust(req: AdjustRequest, ctx: Context) -> None:
     """Applies what the user chose: which corrections, how strongly, and what they did by hand."""
     from ..ai.refine import edit_of, furthest, shaped, stroke_of
     from ..geometry.deform import (
         MOST_BY_HAND_MM,
-        MOST_PER_CHANGE_MM,
-        SMOOTH_MOST_MM,
         SURFACE,
         DeformError,
         field_of,
+        most_of,
         stroke_field,
     )
     from ..geometry.repair import crosses_after
@@ -918,8 +1075,11 @@ def adjust(req: AdjustRequest, ctx: Context) -> None:
                 raise DeformError
             if f.user_mm is not None:
                 # Beyond this the surface could fold, so the limit is what gets saved and shown.
-                most = SMOOTH_MOST_MM if f.change in SURFACE else field_of(head.frame, edit_of(f)).most
-                f.user_mm = round(min(f.user_mm, most, MOST_PER_CHANGE_MM), 2)
+                edit = edit_of(f)
+                most = most_of(edit)
+                if f.change not in SURFACE:
+                    most = min(most, field_of(head.frame, edit).most)
+                f.user_mm = round(min(f.user_mm, most), 2)
         except DeformError:
             if f.on:
                 raise UserError("This correction can't be applied.") from None
@@ -947,9 +1107,37 @@ def adjust(req: AdjustRequest, ctx: Context) -> None:
     )
 
 
-def _hands(ctx: Context, mesh: Mesh, rays: Renderer, others: bool) -> list[Hand]:
-    """The hands that can be made anew. Says which can't."""
+def _shoes_closer(ctx: Context, photos: list[Photo], shoe: Shoe) -> list[Glimpse]:
+    """The shoes in the photos that show nothing else. Says which can't be used."""
+    from ..vision.close_ups import ShoePhoto, focal_px, shoe_in, smaller
+    from ..vision.photos import load_photo
+
+    out = []
+    for i, photo in enumerate(photos):
+        ctx.progress(0.15 + 0.03 * i / len(photos), "Finding the shoes in the photos")
+        rgb = smaller(load_photo(ctx.store.photo_original(photo.id))[0])
+        focal = focal_px(rgb.shape[1], rgb.shape[0], photo.focal_35mm)
+        found = shoe_in(ShoePhoto(rgb, focal, photo.tags.side, i), shoe)
+        if found:
+            out.append(found)
+        else:
+            ctx.notes.append(f"{photo.source_name}: the shoes here don't match those of the scan")
+    return out
+
+
+def _hands_closer(ctx: Context, photos: list[Photo]) -> list[HandPhoto]:
+    from ..vision.close_ups import hands_in
+    from ..vision.photos import load_photo
+
+    return [h for p in photos for h in hands_in(load_photo(ctx.store.photo_original(p.id))[0], p.tags.side)]
+
+
+def _hands(
+    ctx: Context, mesh: Mesh, rays: Renderer, others: bool, close_ups: list[HandPhoto], here: bool
+) -> list[Hand]:
+    """The hands that can be made anew. Says which can't. `here` if they are made on this computer."""
     from ..geometry.hand import fit
+    from ..vision.close_ups import nail_colour, thickness
     from ..vision.hands import find_hands
 
     ctx.progress(0.25, "Finding the hands")
@@ -963,7 +1151,12 @@ def _hands(ctx: Context, mesh: Mesh, rays: Renderer, others: bool) -> list[Hand]
         ctx.notes.append("The left hand can't be made out in the scan, so it stays as scanned.")
     elif False not in sides:
         ctx.notes.append("The right hand can't be made out in the scan, so it stays as scanned.")
-    return [fit(h.left, h.joints, rays) for h in found]
+    thick, nail = thickness(close_ups), nail_colour(close_ups)  # alike on both hands
+    if close_ups and here and not thick:
+        ctx.notes.append(
+            "No photo shows an open hand with the fingers apart, so the hands were made from the scan alone."
+        )
+    return [fit(h.left, h.joints, rays, thick, nail) for h in found]
 
 
 def _save_skin(ctx: Context, revision: str, mesh: Mesh, hands: list[Hand], skins: list[Mesh]) -> None:
@@ -1001,11 +1194,13 @@ def _save_skin(ctx: Context, revision: str, mesh: Mesh, hands: list[Hand], skins
 class _Helper:
     """Gets parts from Meshy. A part that no photo shows well costs nothing and is made here instead."""
 
-    def __init__(self, ctx: Context, shots: list[Shot], head: NDArray[np.float64]) -> None:
+    def __init__(
+        self, ctx: Context, shots: list[Shot], head: NDArray[np.float64], close_ups: list[HandPhoto]
+    ) -> None:
         from ..ai.meshy import Meshy
 
         assert ctx.secret is not None
-        self.ctx, self.shots, self.head = ctx, shots, head
+        self.ctx, self.shots, self.head, self.close_ups = ctx, shots, head, close_ups
         self.meshy = Meshy(ctx.secret, ctx.store.path / "meshy")
 
     def _make(self, pictures: list[NDArray[np.uint8]], text: str) -> Mesh:
@@ -1023,19 +1218,32 @@ class _Helper:
         worn.relief = settled(worn.skin, relief, worn.stands[0])
 
     def hands(self, hands: list[Hand]) -> dict[bool, Mesh]:
-        from ..vision.borrow import fit_hand, hand_picture
+        from ..geometry.mesh import Mesh
+        from ..vision.borrow import fit_hand, hand_picture, on_white
+        from ..vision.close_ups import views_of
 
+        pictures: dict[bool, list[NDArray[np.uint8]]] = {}
+        for left in (True, False):
+            views = [on_white(v.picture, v.mask) for v in views_of(self.close_ups, left)]
+            pictures[left] = [v for v in views if v is not None]
+        for hand in hands:
+            if not pictures[hand.left] and (seen := hand_picture(self.shots, hand)) is not None:
+                pictures[hand.left] = [seen]
         out = {}
         for hand in hands:
-            picture = hand_picture(self.shots, hand)
-            if picture is None:
+            # A hand that only the other one was photographed for is its mirror image, and costs nothing more.
+            side = hand.left if pictures[hand.left] or not self.close_ups else not hand.left
+            if not pictures[side]:
                 self.ctx.notes.append(
                     "No photo shows the left hand well enough for Meshy, so it was made here."
                     if hand.left
                     else "No photo shows the right hand well enough for Meshy, so it was made here."
                 )
                 continue
-            model = fit_hand(self._make([picture], "Meshy is making the hands"), hand)
+            raw = self._make(pictures[side], "Meshy is making the hands")
+            if side != hand.left:
+                raw = Mesh(raw.vertices * [-1, 1, 1], raw.faces[:, ::-1])
+            model = fit_hand(raw, hand)
             if model is None:
                 self.ctx.notes.append(
                     "The left hand from Meshy doesn't fit the scan, so it was made here."
@@ -1092,9 +1300,13 @@ def rebuild(req: RebuildRequest, ctx: Context) -> None:
         raise UserError("Agree to sending the pictures to Meshy first.")
     if wanted.any:
         photos = [p for p in matched if p.match and p.match.sure]
-        if not photos and wanted.needs_photos:
+        every = ctx.store.photos()
+        of_shoes = [p for p in every if p.of == "shoes" and wanted.shoes != "scan"]
+        of_hands = [p for p in every if p.of == "hands" and wanted.hands != "scan"]
+        needed = wanted.needs_photos({p.of for p in (*of_shoes, *of_hands)})
+        if not photos and needed:
             raise UserError("Match the photos with the model first. At least one has to match well.")
-        if not wanted.needs_photos:
+        if not needed and not of_shoes:  # for shoes they show what the close-ups don't
             photos = []
         mesh = ctx.store.load_mesh("merged", "clean")
         rays = Renderer(mesh)
@@ -1103,15 +1315,21 @@ def rebuild(req: RebuildRequest, ctx: Context) -> None:
         if photos:
             shots, head, neck = _shots(ctx, mesh, rays, photos, lambda p, m: ctx.progress(0.03 + 0.12 * p, m))
         revision, seen_share = new_id(), None
-        helper = _Helper(ctx, shots, head) if wanted.sends else None
+        hands_seen = _hands_closer(ctx, of_hands)
+        helper = _Helper(ctx, shots, head, hands_seen) if wanted.sends else None
         try:
             worn, hands, models = None, [], {}
             skins: list[Mesh] = []
             if wanted.shoes != "scan":  # first, because this is what most often can't be done
                 feet = [(to_srgb(s.light), s.labels, s.body) if s.body else None for s in shots]
-                worn = rebuild_shoes(mesh, feet, lambda p, m: ctx.progress(0.15 + 0.1 * p, m))
+                worn = rebuild_shoes(
+                    mesh,
+                    feet,
+                    lambda p, m: ctx.progress(0.15 + 0.1 * p, m),
+                    lambda shoe: _shoes_closer(ctx, of_shoes, shoe),
+                )
             if wanted.hands != "scan":
-                hands = _hands(ctx, mesh, rays, wanted.any_but_hands)
+                hands = _hands(ctx, mesh, rays, wanted.any_but_hands, hands_seen, wanted.hands == "local")
             # Everything that can fail for free is done. Only now is Meshy asked.
             if helper and worn and wanted.shoes == "meshy":
                 helper.shoes(worn)
@@ -1165,7 +1383,7 @@ def rebuild(req: RebuildRequest, ctx: Context) -> None:
             merged_revision=merged.revision,
             revision=revision,
             settings=wanted,
-            photos=[p.id for p in photos],
+            photos=[p.id for p in (*photos, *of_shoes, *of_hands)],
             hair_seen=seen_share,
             hands=["left" if h.left else "right" for h in hands],
             credits=helper.meshy.credits if helper else 0,
@@ -1210,6 +1428,7 @@ TASKS: dict[str, Callable[[Any, Context], None]] = {
     "import_photos": import_photos,
     "match_photos": match_photos,
     "refine": refine,
+    "even": even,
     "adjust": adjust,
     "paint": paint,
 }

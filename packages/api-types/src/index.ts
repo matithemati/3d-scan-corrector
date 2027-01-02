@@ -13,7 +13,8 @@ export type ExportSettings = Schemas["ExportSettings-Output"];
 export type Pin = Schemas["Pin"];
 export type PinName = Pin["name"];
 export type Photo = Schemas["Photo"];
-export type PhotoTags = Schemas["PhotoTags"];
+export type Subject = Photo["of"];
+export type PhotoTags = Schemas["PhotoTags-Output"];
 export type PhotoCamera = Schemas["PhotoCamera"];
 export type PhotoMatch = Schemas["PhotoMatch"];
 export type PhotoPin = Schemas["PhotoPin"];
@@ -22,6 +23,7 @@ export type Rebuilt = Schemas["Rebuilt"];
 export type RebuildSettings = Rebuilt["settings"];
 export type Refinement = Schemas["Refinement"];
 export type RefinePass = Schemas["RefinePass"];
+export type MarkedArea = Schemas["MarkedArea"];
 export type Fix = Schemas["Fix"];
 export type FixSetting = Schemas["FixSetting"];
 export type Touch = Schemas["Touch-Output"];
@@ -44,6 +46,7 @@ export type JobRequest =
   | Schemas["ImportPhotosRequest"]
   | Schemas["MatchPhotosRequest"]
   | Schemas["RefineRequest"]
+  | Schemas["EvenRequest"]
   | Schemas["AdjustRequest"]
   | Schemas["RebuildRequest"]
   | Schemas["PaintRequest"];

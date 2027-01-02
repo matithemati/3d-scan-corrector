@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict
 
 from ..api.schemas import Language
-from ..geometry.deform import Change, Reach, Region, Side
+from ..geometry.deform import Adjustment, Place, Reach, Side
 from .claude import picture_tokens
 
 MOST_FIXES = 8
@@ -36,8 +36,8 @@ class Spot(Answer):
 
 
 class Proposal(Answer):
-    region: Region
-    change: Change
+    region: Place
+    change: Adjustment
     side: Side
     reach: Reach
     mm: float
@@ -50,6 +50,40 @@ class Proposal(Answer):
 class Plan(Answer):
     scores: list[Score]
     fixes: list[Proposal]
+
+
+class AreaProposal(Answer):
+    change: Literal[
+        "fuller",
+        "flatter",
+        "raise",
+        "lower",
+        "forward",
+        "back",
+        "to_persons_left",
+        "to_persons_right",
+        "widen",
+        "narrow",
+        "lengthen",
+        "shorten",
+        "match_outline",
+        "smooth",
+        "sharpen",
+        "even",
+    ]
+    where: Literal["whole", "spot"]
+    reach: Reach
+    mm: float
+    confidence: Confidence
+    view: int
+    spot: Spot | None
+    reason: str
+
+
+class AreaPlan(Answer):
+    score: int  # 0 to 10
+    note: str
+    fixes: list[AreaProposal]
 
 
 class Verdict(Answer):
@@ -110,12 +144,65 @@ neither version is clearly closer, answer "same". Give the reason first, in one 
 LANGUAGE sentence, and always call them exactly "version A" and "version B" in it, untranslated."""
 
 
-def plan_task(language: Language) -> str:
-    return _PLAN.replace("LANGUAGE", LANGUAGES[language])
+_AREA = f"""You help to correct a 3D scan of a person, so that its shape matches photos of the same person. \
+The user has marked one place on the scan with a pencil, because its shape is wrong there. You compare this \
+place with the photos and say how its shape should change. A program carries it out, and nothing outside the \
+marked place will move. It checks every change and undoes those that don't help.
+
+For each view you get four pictures of exactly the same framing around the marked place. A yellow line \
+surrounds the marked place in each of them:
+1. the photo, with the background greyed out,
+2. the scan as a clay render from the same viewpoint,
+3. the photo with the outline of the scan drawn over it in red,
+4. the scan's surface directions as colours, which show bumps and dents.
+
+Look only inside the yellow line. What lies around it shows how the surface should continue. Faults of a \
+scanner count as well: lumps, pits, ridges, torn or melted places that the person doesn't have.
+
+The photos were taken on another day than the scan. Away from the head the person may stand a little \
+differently, and clothes and hair fall differently, so there the yellow line can lie slightly beside the \
+right place in the photo. Don't propose changes only because of that, or because of expression, colours or \
+lighting. If the user has written what is wrong, take it as a description of the fault, and check it \
+against the photos. If the photos show that the place is right as it is, return no fixes.
+
+Left and right in your answer mean the person's own left and right. Millimetres are at life size.
+
+Each fix names:
+- change: "fuller" and "flatter" move the surface outwards or inwards; "raise", "lower", "forward", \
+"back", "to_persons_left", "to_persons_right" move it that way; "widen", "narrow", "lengthen", "shorten" \
+resize the place around its middle, across or along the body; "match_outline" moves the outline in that \
+view onto the photo's; "even" draws the surface afresh from what is around the place, which removes lumps \
+and pits together with all detail in it; "smooth" and "sharpen" change only the fine surface;
+- where: "whole" for all of the marked place, or "spot" for a small part of it that you point at. For \
+"spot" set "spot" to its position in the pictures of the view, in percent from the left and from the top. \
+"even" and "match_outline" are always for the whole place;
+- reach: how far around a spot the change fades out;
+- mm: how much, 0.5 to 8. For "even" the height of the lump or the depth of the pit;
+- view: the number of the view that shows it best;
+- spot: null unless "where" is "spot";
+- reason: one short sentence in plain LANGUAGE for the user, saying what you see.
+
+Give at most {MOST_FIXES} fixes, the most certain first. They are applied together, so they have to fit each \
+other. Also score how well the marked place matches the photos, from 0 to 10 (no visible difference), with a \
+note of a few words in LANGUAGE."""
+
+_COMPARE_AREA = """You compare two versions, A and B, of a 3D scan of a person with photos of the same \
+person. They differ only inside the yellow line, a place that the user marked because its shape was wrong. \
+For each view you get the photo and a clay render of each version from the same viewpoint. Say which version \
+has the shape that is closer to the person in the photos at this place.
+
+Look at the shape inside the line, at how it continues around it, and at damage such as dents, lumps or an \
+unnatural transition. Ignore colours, lighting and slightly different poses. If neither version is clearly \
+closer, answer "same". Give the reason first, in one short LANGUAGE sentence, and always call them exactly \
+"version A" and "version B" in it, untranslated."""
 
 
-def compare_task(language: Language) -> str:
-    return _COMPARE.replace("LANGUAGE", LANGUAGES[language])
+def plan_task(language: Language, marked: bool = False) -> str:
+    return (_AREA if marked else _PLAN).replace("LANGUAGE", LANGUAGES[language])
+
+
+def compare_task(language: Language, marked: bool = False) -> str:
+    return (_COMPARE_AREA if marked else _COMPARE).replace("LANGUAGE", LANGUAGES[language])
 
 
 def say(text: str) -> dict[str, Any]:

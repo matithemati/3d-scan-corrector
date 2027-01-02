@@ -17,7 +17,7 @@ import type { Point } from "./looks";
 import { MOST_POINTS, mostAmount, type Push, Sculptor, type Tool } from "./retouch";
 
 export interface Setting {
-  tool: Tool;
+  tool: Tool | "pencil"; // the pencil leaves the surface as it is
   radius: number;
   amount: number;
 }
@@ -27,7 +27,7 @@ interface Hit {
   normal: Point;
 }
 interface Stroke {
-  push: Push | null; // smoothing only shows its result at the end
+  push: Push | null; // smoothing only shows its result at the end, and the pencil changes nothing
   points: Point[];
   ways: Point[];
   last: { x: number; y: number };
@@ -60,7 +60,10 @@ export function Brush(props: {
   /** Null leaves the mouse to the view. */
   setting: Setting | null;
   onReady: (sculptor: Sculptor) => void;
-  onStroke: (touch: Touch) => void;
+  onStroke?: (touch: Touch) => void;
+  /** Where the pencil is, and its whole line once it has been lifted. */
+  onPencil?: (at: Point, radius: number) => void;
+  onLine?: (points: Point[], radius: number) => void;
 }) {
   const { geometry, setting } = props;
   const { gl, camera, invalidate, events } = useThree();
@@ -105,7 +108,7 @@ export function Brush(props: {
     const extend = (hit: Hit) => {
       const s = stroke!;
       const { push } = s;
-      if (s.points.length >= MOST_POINTS) return;
+      if (s.points.length >= (tool === "pencil" ? 5 * MOST_POINTS : MOST_POINTS)) return;
       // The path belongs to the surface as it was before the stroke raised it.
       const at = hit.at.clone();
       if (push)
@@ -116,10 +119,11 @@ export function Brush(props: {
       const before = s.points.at(-1);
       if (before && Math.hypot(next[0] - before[0], next[1] - before[1], next[2] - before[2]) < radius! / 5) return;
       s.points.push(next);
-      if (tool === "smooth") return;
+      if (tool === "pencil") latest.current.onPencil?.(next, radius!);
+      if (!push) return;
       const out = sculptor.facing(next, hit.normal, radius!).map((c) => round(tool === "lower" ? -c : c)) as Point;
       s.ways.push(out);
-      push!.add(next, out);
+      push.add(next, out);
     };
     const show = () => {
       const s = stroke!;
@@ -138,7 +142,7 @@ export function Brush(props: {
       e.stopPropagation(); // or the view would turn as well
       gl.domElement.setPointerCapture(e.pointerId);
       stroke = {
-        push: setting.tool === "smooth" ? null : sculptor.begin(setting.radius),
+        push: setting.tool === "smooth" || setting.tool === "pencil" ? null : sculptor.begin(setting.radius),
         points: [],
         ways: [],
         last: { x: e.clientX, y: e.clientY },
@@ -181,6 +185,7 @@ export function Brush(props: {
       e.stopPropagation();
       const s = stroke;
       stroke = null;
+      if (tool === "pencil") return latest.current.onLine?.(s.points, radius!);
       const amount = round(s.amount);
       if (tool === "move" && amount < 0.1) {
         s.push!.apply(0);
@@ -193,7 +198,7 @@ export function Brush(props: {
       else sculptor.run(touch);
       tree.refit();
       invalidate();
-      latest.current.onStroke(touch);
+      latest.current.onStroke?.(touch);
     };
     const leave = () => !stroke && hover(null);
     const capture = { capture: true };

@@ -1,8 +1,9 @@
 import type { Project, RebuildSettings } from "@scan/api-types";
 import { useState } from "react";
 import { fromEngine, num, t, type Text } from "../../i18n";
+import { CloseUps } from "./CloseUps";
 import { currentModel, type CurrentModel, paintable } from "./geometry";
-import { mostCredits, needsPhotos } from "./parts";
+import { mostCredits, needsPhotos, otherPhotos, photosOf } from "./parts";
 import { useMatching } from "./Photos";
 import { Progress } from "./Progress";
 import { cancel, rebuild, useStore } from "./store";
@@ -74,14 +75,17 @@ export function RebuildStage({ project, current }: { project: Project; current: 
   const [agreed, setAgreed] = useState(false);
   const hasMeshyKey = useStore((s) => s.hasMeshyKey);
   const job = useStore((s) => s.jobs.rebuild);
+  const adding = useStore((s) => [s.jobs.shoes, s.jobs.hands].some((j) => j?.state === "running" || j?.state === "queued"));
   const refining = useStore((s) => s.jobs.refine?.state === "running" || s.jobs.refine?.state === "queued");
   const matching = useMatching();
   const busy = useRebuilding();
   const usable = paintable(project, current.revision);
   const off = !made(wanted);
-  const same = (Object.keys(SCANNED) as (keyof RebuildSettings)[]).every((k) => wanted[k] === applied[k]);
+  const [sides, setSides] = useState(false); // that were corrected since the parts were made
+  const asApplied = (Object.keys(SCANNED) as (keyof RebuildSettings)[]).every((k) => wanted[k] === applied[k]);
+  const same = asApplied && !sides && !otherPhotos(wanted, project);
   const credits = mostCredits(wanted);
-  const missing = needsPhotos(wanted) && usable.length === 0;
+  const missing = needsPhotos(wanted, project) && usable.length === 0;
   const change = (part: Partial<RebuildSettings>) => {
     setWanted({ ...wanted, ...part });
     setAgreed(false); // a yes holds only for what it was given for
@@ -106,8 +110,8 @@ export function RebuildStage({ project, current }: { project: Project; current: 
           </p>
           {missing && (
             <p className="warning">
-              {project.photos.length === 0
-                ? t("Add photos of the person first.")
+              {photosOf(project, "person").length === 0
+                ? t(wanted.hair > 0 ? "Add photos of the person first." : "Add photos of this part alone below, or photos of the person.")
                 : t("No photo is matched well enough yet. Match the photos first.")}
             </p>
           )}
@@ -138,16 +142,30 @@ export function RebuildStage({ project, current }: { project: Project; current: 
               </label>
             )}
             {(["shoes", "hands"] as const).map((part) => (
-              <label key={part}>
-                {t(part === "shoes" ? "Shoes" : "Hands")}
-                <select value={wanted[part]} onChange={(e) => change({ [part]: e.target.value as Source })}>
-                  {SOURCES.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {t(o.name)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div key={part} className="stack">
+                <label>
+                  {t(part === "shoes" ? "Shoes" : "Hands")}
+                  <select value={wanted[part]} onChange={(e) => change({ [part]: e.target.value as Source })}>
+                    {SOURCES.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {t(o.name)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {wanted[part] !== "scan" && (
+                  <CloseUps
+                    of={part}
+                    project={project}
+                    disabled={busy}
+                    onAdd={() => setAgreed(false)} // the yes was for the photos that were there
+                    onSide={() => {
+                      setSides(true);
+                      setAgreed(false);
+                    }}
+                  />
+                )}
+              </div>
             ))}
             <p className="hint">
               {t("New hands keep the pose and size of the scanned ones. A hand in a pocket or behind the body stays as scanned.")}
@@ -178,9 +196,10 @@ export function RebuildStage({ project, current }: { project: Project; current: 
           ) : (
             <div className="row">
               <button
-                disabled={same || missing || matching || refining || (credits > 0 && !(agreed && hasMeshyKey))}
+                disabled={same || missing || adding || matching || refining || (credits > 0 && !(agreed && hasMeshyKey))}
                 onClick={() => {
                   setAgreed(false);
+                  setSides(false);
                   void rebuild(wanted, credits > 0 && agreed);
                 }}
               >
@@ -220,7 +239,7 @@ export function RebuildStage({ project, current }: { project: Project; current: 
             )}
             {rebuilt.settings.shoes !== "scan" && (
               <p className="hint">
-                {t("What no photo shows of the shoes is taken from the other shoe or from an ordinary one. Sharp close-ups of the shoes give more detail.")}
+                {t("What no photo shows of the shoes is taken from the other shoe or from an ordinary one. Photos of the shoes alone give more detail.")}
               </p>
             )}
           </section>

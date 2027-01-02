@@ -209,5 +209,14 @@
   "The right hand from Meshy doesn't fit the scan, so it was made here.": "Prawa dłoń z Meshy nie pasuje do skanu, więc została zrobiona na tym komputerze.",
   "No photo shows the hair well enough for Meshy, so it was made here.": "Żadne zdjęcie nie pokazuje włosów na tyle dobrze, żeby wysłać je do Meshy, więc zostały zrobione na tym komputerze.",
   "The head from Meshy doesn't fit the scan, so the hair was made here.": "Głowa z Meshy nie pasuje do skanu, więc włosy zostały zrobione na tym komputerze.",
-  "Hair, shoes and hands are as scanned.": "Włosy, buty i dłonie są takie jak w skanie."
+  "Hair, shoes and hands are as scanned.": "Włosy, buty i dłonie są takie jak w skanie.",
+  "The pencil didn't mark anything on the model.": "Ołówek nie zaznaczył niczego na modelu.",
+  "No matched photo shows the marked place. It can still be evened out on this computer.": "Żadne dopasowane zdjęcie nie pokazuje zaznaczonego miejsca. Nadal można je wyrównać na tym komputerze.",
+  "The marked place is too large. Mark a smaller one.": "Zaznaczone miejsce jest za duże. Zaznacz mniejsze.",
+  "This place is already even.": "To miejsce jest już równe.",
+  "This place can't be evened out without damaging the surface.": "Tego miejsca nie da się wyrównać bez uszkodzenia powierzchni.",
+  "No photo shows an open hand with the fingers apart, so the hands were made from the scan alone.": "Żadne zdjęcie nie pokazuje otwartej dłoni z rozsuniętymi palcami, więc dłonie powstały z samego skanu.",
+  "{}: no hand can be made out": "{}: nie widać tu dłoni",
+  "{}: no shoe stands out clearly from the ground": "{}: żaden but nie odcina się wyraźnie od podłoża",
+  "{}: the shoes here don't match those of the scan": "{}: te buty nie pasują do butów ze skanu"
 }

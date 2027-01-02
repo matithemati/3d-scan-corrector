@@ -420,6 +420,37 @@ scanned, made on this computer, or from [Meshy](https://docs.meshy.ai), a paid s
 On the real sample, hair, shoes and one hand take 2 min 40 s together. The left hand was found, the right one wasn't.
 **Meshy has only been tried with the stand-in**, so how good its shapes are is not known yet.
 
+### Photos of nothing but hands or shoes
+
+Added in 0.10.0.
+
+Each photo has a subject (`of`: person, hands or shoes). Close-ups are never matched to the model, because they were
+taken without the person standing as in the scan. They are added in the step for hair, shoes and hands.
+
+- **Shoes** (`vision/close_ups.py`): the shoe is told from the ground by its hue, trouser legs are cut off, and the
+  camera is found by fitting the outline of the scanned shoe. Then the photo is unrolled onto the shoe like the others
+  and counts twice as much. A shoe that doesn't fit within 5 mm is left out with a note.
+- **Hands:** MediaPipe finds the joints. Made here, a hand takes the thickness of its fingers and the colour of its
+  nails from the photos. Meshy gets the photos themselves, and one hand is mirrored for the other.
+- **Limits:** a shoe has to differ in colour from the ground. This was tried on drawn pictures and on feet cut from
+  photos of a whole person, but not yet on real close-ups.
+
+## Pencil
+
+Added in 0.10.0.
+
+A place marked by hand is corrected on its own (`MarkPanel.tsx`, `marks.ts`, `ai/marked.py`). A mark is a list of
+strokes on the surface. A closed line fills its inside. In the engine it becomes a mask that fades out at its edge, and
+every vertex outside keeps its exact position.
+
+- **With Claude:** it gets close-ups of the place from the best matching photos and from the model, with the mark drawn
+  in, and what the user wrote. It picks a change and a strength. The usual rules hold: nothing may cross itself, and a
+  blind comparison of before and after has to favour the change.
+- **Even out** is free and local: the surface inside is drawn anew from what is around it.
+- Both are stored as passes of corrections, so they can be made weaker, switched off or taken back.
+
+On the real sample (2.4 million vertices) evening out takes 8 to 9 s and moves nothing outside the mark.
+
 ## Milestone 8 results
 
 - **macOS:** `scripts/build_dmg.py` packs the app into a 521 MB disk image. The app copied out of it passes the

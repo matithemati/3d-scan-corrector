@@ -16,6 +16,7 @@ from scan_engine.geometry.repair import repair
 from scan_engine.project.store import Store
 from scan_engine.vision.render import Camera, Renderer, shade_clay
 from tests.fixtures import synthetic as syn
+from tests.fixtures.close_ups import hand_photo
 from tests.fixtures.fake_meshy import GOOD_KEY, FakeMeshy, glb, picture
 from tests.fixtures.hands import hand
 from tests.integration.test_service import TOKEN, put_merged, run
@@ -134,6 +135,45 @@ def test_hands_are_made_here_or_by_meshy(service, project, meshy):
 
     assert rebuild(service)["state"] == "succeeded"
     assert service.get("/project").json()["rebuilt"] is None
+
+
+def test_hands_from_their_own_photos(service, project, meshy, tmp_path):
+    """One photo of the left hand, and nothing of it in the photo of the person is needed."""
+    path = tmp_path / "dłoń.png"
+    Image.fromarray(hand_photo(hand(curl=0.03))[0]).save(path)
+    Image.fromarray(np.full((400, 400, 3), 120, np.uint8)).save(tmp_path / "ściana.png")
+    last = run(service, kind="import_photos", paths=[str(path), str(tmp_path / "ściana.png")], of="hands")[-1]
+    assert last["state"] == "succeeded" and last["notes"] == ["ściana.png: no hand can be made out"]
+    photos = service.get("/project").json()["photos"]
+    mine = next(p for p in photos if p["of"] == "hands")
+    assert mine["tags"]["side"] == "left" and mine["confirmed"] and len(photos) == 2
+    # It is never laid over the model.
+    assert run(service, kind="match_photos")[-1]["state"] == "succeeded"
+    photos = {p["id"]: p for p in service.get("/project").json()["photos"]}
+    assert photos[mine["id"]]["match"] is None
+
+    last = rebuild(service, hands="local")
+    assert last["state"] == "succeeded" and len(last["notes"]) == 1, last
+    assert service.get("/project").json()["rebuilt"]["photos"] == [mine["id"]]
+
+    service.put("/meshy/key", json={"key": GOOD_KEY})
+    before = len(meshy.created)
+    last = rebuild(service, may_send=True, hands="meshy")
+    assert last["state"] == "succeeded" and len(last["notes"]) == 1, last
+    made = service.get("/project").json()["rebuilt"]
+    assert made["credits"] == 20 and made["photos"] == [mine["id"]] and len(meshy.created) == before + 1
+    sent = picture(meshy.created[-1][1])
+    assert (sent[:40] == 255).all() and (sent < 250).any()
+    assert rebuild(service)["state"] == "succeeded"
+    tags = mine["tags"] | {"side": "right"}
+    r = service.put(f"/project/photos/{mine['id']}/tags", json=tags)
+    assert r.status_code == 200 and "right" in r.text
+    # The same file can be a photo of the person as well.
+    assert run(service, kind="import_photos", paths=[str(path)])[-1]["state"] == "succeeded"
+    same = [p for p in service.get("/project").json()["photos"] if p["source_name"] == path.name]
+    assert sorted(p["of"] for p in same) == ["hands", "person"]
+    for p in same:
+        service.delete(f"/project/photos/{p['id']}")
 
 
 def test_a_refusal_changes_nothing(service, project, meshy):

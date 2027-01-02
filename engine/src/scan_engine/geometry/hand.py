@@ -36,6 +36,7 @@ class Hand:
     joints: Vec  # (21, 3)
     arm: Vec  # from the wrist towards the elbow
     thick: dict[str, float] = field(default_factory=lambda: dict.fromkeys([*FINGERS, "palm"], 1.0))
+    nail: Vec | None = None  # what painted nails multiply the colour of the skin with
 
     @property
     def size(self) -> float:
@@ -205,6 +206,8 @@ def tint(p: Vec, hand: Hand) -> Vec:
         red = np.maximum(red, 0.6 * _step((along - end + 4 * s) / (6 * s)))[:, None]
         skin = 1 + red * (np.array([1.0, 0.86, 0.84]) - 1)
         plate = np.array([1.12, 1.08, 1.1]) + tip * np.array([0.12, 0.25, 0.25])
+        if hand.nail is not None:
+            plate = np.broadcast_to(hand.nail, plate.shape)
         out[here] = skin + nail * (plate - skin)
     return out
 
@@ -297,7 +300,7 @@ def settle(hand: Hand, rays: Any) -> Hand:
             move = lsq_linear(a, b, (-MOST_MOVE_MM, MOST_MOVE_MM)).x
             weight = 1 / np.sqrt(1 + ((above[known] - shares[known] @ move) / 1.5) ** 2)
         joints[numbers] += move[:, None] * n
-    return Hand(hand.left, joints, hand.arm, dict(hand.thick))
+    return Hand(hand.left, joints, hand.arm, dict(hand.thick), hand.nail)
 
 
 def distance(p: Vec, hand: Hand, arm_mm: float = 30.0) -> Vec:
@@ -368,9 +371,12 @@ def fingerness(p: Vec, hand: Hand) -> tuple[Vec, Vec]:
     return np.concatenate(places)[near], far
 
 
-def fit(left: bool, joints: Vec, rays: Any) -> Hand:
-    """The hand of the scan. `rays` is a renderer of it."""
-    hand = Hand(left, joints, _unit(joints[0] - joints[9]))
+def fit(
+    left: bool, joints: Vec, rays: Any, thick: dict[str, float] | None = None, nail: Vec | None = None
+) -> Hand:
+    """The hand of the scan. `rays` is a renderer of it. Photos may say how thick its fingers are."""
+    hand = Hand(left, joints, _unit(joints[0] - joints[9]), nail=nail)
+    hand.thick.update(thick or {})
     return settle(settle(hand, rays), rays)
 
 

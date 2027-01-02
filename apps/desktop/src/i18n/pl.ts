@@ -68,6 +68,17 @@ export const COUNTS = forms({
     en: ["{n} more to go.", "{n} more to go."],
     pl: ["Brakuje jeszcze {n} pinezki.", "Brakuje jeszcze {n} pinezek.", "Brakuje jeszcze {n} pinezek."],
   },
+  sentMarked: {
+    en: [
+      "Sends Anthropic a close-up of the marked place from {n} photo, without the background, pictures of the model and what you wrote. File names are not sent.",
+      "Sends Anthropic close-ups of the marked place from up to {n} photos, without the background, pictures of the model and what you wrote. File names are not sent.",
+    ],
+    pl: [
+      "Do Anthropic zostaną wysłane: zbliżenie zaznaczonego miejsca z {n} zdjęcia, bez tła, obrazy modelu i Twój opis. Nazwy plików nie są wysyłane.",
+      "Do Anthropic zostaną wysłane: zbliżenia zaznaczonego miejsca z najwyżej {n} zdjęć, bez tła, obrazy modelu i Twój opis. Nazwy plików nie są wysyłane.",
+      "Do Anthropic zostaną wysłane: zbliżenia zaznaczonego miejsca z najwyżej {n} zdjęć, bez tła, obrazy modelu i Twój opis. Nazwy plików nie są wysyłane.",
+    ],
+  },
   sent: {
     en: [
       "Sends Anthropic the head and shoulders from {n} photo, without the background, and pictures of the model. File names are not sent.",
@@ -476,6 +487,22 @@ export const PL = {
   "Key saved.": "Klucz zapisany.",
   "Connected.": "Połączono.",
   "Connected. Credits on your account: {credits}.": "Połączono. Kredyty na Twoim koncie: {credits}.",
+  "Add photos of this part alone below, or photos of the person.": "Dodaj poniżej zdjęcia samej tej części albo zdjęcia osoby.",
+  "Photos of the shoes": "Zdjęcia butów",
+  "Optional. Best are the outer side, the inner side and the view from above, with the whole shoe on a plain floor of another colour.":
+    "Opcjonalnie. Najlepsze są: zewnętrzny bok, wewnętrzny bok i widok z góry, z całym butem na gładkiej podłodze w innym kolorze.",
+  "Add photos of the shoes": "Dodaj zdjęcia butów",
+  "Left shoe": "Lewy but",
+  "Right shoe": "Prawy but",
+  "Both shoes": "Oba buty",
+  "Photos of the hands": "Zdjęcia dłoni",
+  "Optional. Best are the back of the hand and the palm, with the fingers apart, on a plain background. One hand is enough for both.":
+    "Opcjonalnie. Najlepsze są: wierzch i wnętrze dłoni, z rozsuniętymi palcami, na gładkim tle. Jedna dłoń wystarczy dla obu.",
+  "Add photos of the hands": "Dodaj zdjęcia dłoni",
+  "Left hand": "Lewa dłoń",
+  "Right hand": "Prawa dłoń",
+  "Both hands": "Obie dłonie",
+  "What it shows": "Co pokazuje",
   Hair: "Włosy",
   "Return to the scan": "Wróć do skanu",
   Apply: "Zastosuj",
@@ -484,8 +511,8 @@ export const PL = {
   "Hair in the photos": "Włosy widoczne na zdjęciach",
   "Where no photo shows the hair, its strands go on from their surroundings.":
     "Tam, gdzie żadne zdjęcie nie pokazuje włosów, pasma są przedłużone z otoczenia.",
-  "What no photo shows of the shoes is taken from the other shoe or from an ordinary one. Sharp close-ups of the shoes give more detail.":
-    "Czego nie widać na żadnym zdjęciu, pochodzi z drugiego buta albo z typowego buta. Ostre zbliżenia butów dają więcej szczegółów.",
+  "What no photo shows of the shoes is taken from the other shoe or from an ordinary one. Photos of the shoes alone give more detail.":
+    "Czego nie widać na żadnym zdjęciu, pochodzi z drugiego buta albo z typowego buta. Zdjęcia samych butów dają więcej szczegółów.",
   "Uncorrected model": "Model bez poprawek",
   "Scanned model": "Model ze skanu",
   "Merging again returns hair, shoes and hands to how they were scanned.":
@@ -527,6 +554,38 @@ export const PL = {
   "Can't be confirmed by measuring.": "Nie da się tego potwierdzić pomiarem.",
   "Strength of {name}": "Siła: {name}",
   "Back to {n} mm, as measured": "Wróć do zmierzonych {n} mm",
+
+  "Pass {n}, marked place": "Przebieg {n}, zaznaczone miejsce",
+  "You wrote: “{wish}”": "Twój opis: „{wish}”",
+  "Made on this computer, free of charge.": "Zrobione na tym komputerze, za darmo.",
+  "Claude found this place right as it is.": "Zdaniem Claude'a to miejsce jest dobre takie, jakie jest.",
+  "marked place": "zaznaczone miejsce",
+  "evened out": "wyrównane",
+
+  // ---- marking with the pencil
+  "Mark with a pencil": "Zaznacz ołówkiem",
+  Marking: "Zaznaczanie",
+  "3D view for marking": "Widok 3D do zaznaczania",
+  "Mark what should be corrected: paint over it, or draw a line around it. Everything outside the mark stays as it is.":
+    "Zaznacz, co ma zostać poprawione: zamaluj to miejsce albo obrysuj je dookoła. Wszystko poza zaznaczeniem zostaje bez zmian.",
+  Pencil: "Ołówek",
+  "Thickness of the pencil": "Grubość ołówka",
+  "Erase all": "Wymaż wszystko",
+  "Correct the marked place": "Popraw zaznaczone miejsce",
+  "Nothing is marked yet.": "Nic jeszcze nie jest zaznaczone.",
+  "That is too much at once. Use a thicker pencil or mark a smaller place.":
+    "To za dużo naraz. Użyj grubszego ołówka albo zaznacz mniejsze miejsce.",
+  "From the photos, with Claude": "Według zdjęć, z Claude'em",
+  "Claude compares this place with your photos and decides how its shape has to change.":
+    "Claude porównuje to miejsce ze zdjęciami i ustala, jak zmienić jego kształt.",
+  "What is wrong there? (optional)": "Co jest tam nie tak? (opcjonalnie)",
+  "For example: the nose is too wide": "Na przykład: nos jest za szeroki",
+  "Correct with Claude": "Popraw to miejsce z Claude'em",
+  "On this computer, free": "Na tym komputerze, za darmo",
+  "Draws the surface afresh from what is around it. Good for lumps, pits and torn places. Fine detail inside the mark is lost.":
+    "Odtwarza powierzchnię na podstawie otoczenia. Dobre na guzy, wgłębienia i poszarpane miejsca. Drobne szczegóły w zaznaczeniu znikną.",
+  "Even out": "Wyrównaj",
+  "Last marked place": "Ostatnie zaznaczone miejsce",
 
   // ---- retouching
   Pin: "Pinezka",

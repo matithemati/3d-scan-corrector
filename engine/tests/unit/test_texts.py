@@ -17,11 +17,13 @@ OTHERS = {
     "api/schemas.py",
 }
 NOT_SHOWN = [
-    r"^- |^\\b| \w+ by$|^'|^View \{|^Image \{|^Measured in|^Tried before|^Which (parts|version)|^version \{",
+    r"^- |^\\b| \w+ by$|^'|^View \{|^Image \{|^Measured in|^Tried before|^Which (parts|version)",
+    r"^version (\{|[AB]$)|^too large$",
     r"^(three-quarter view|profile of|from (the front|behind)|too small to matter|the measurements say)",
     r"^(made the measurements|undone, no|can't be done|not checked, so|would have changed|the user )",
-    r"^(outline of the scan|surface directions|There is no such view|This place is not on the face)",
+    r"^(outline of the scan|surface directions|There is no such view|This place is not (on the face|marked))",
     r"^(The outline of this region can't be seen in this view|A spot needs a place)",
+    r"^(The user wrote about|How should the shape of the marked)",
     r"^(data retention|credit balance|Anthropic API key|3D Scan|Scan Engine|Bearer \{|\{\} \{\} \()",
     r"^(: keep-alive|data: |solid scan|endsolid|  vertex|facet normal| endloop|Nothing is left)",
     r"^(Authorization|Left|Meshy API key|Retry-After)$|^Meshy (task ended|didn't delete|answered|pointed to)",

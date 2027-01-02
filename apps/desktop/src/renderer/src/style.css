@@ -54,8 +54,9 @@ fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width:
 legend { margin-bottom: 8px; padding: 0; }
 label.check { grid-template-columns: auto 1fr; align-items: start; gap: 8px; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--clay); margin: 3px 0 0; }
-select, input:not([type]), input[type="password"] { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; }
+select, textarea, input:not([type]), input[type="password"] { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; }
 input:not([type]), input[type="password"] { flex: 1; width: 100%; }
+textarea { width: 100%; resize: vertical; }
 .row select { flex: none; }
 
 button { justify-self: start; font: inherit; color: var(--bg); background: var(--clay); border: 1px solid transparent; border-radius: 6px; padding: 5px 12px; cursor: pointer; }

@@ -94,12 +94,12 @@ interface Step {
 
 /** Applies strokes to a model on screen and takes them back again. */
 export class Sculptor {
-  private readonly positions: Float32Array;
+  readonly positions: Float32Array;
   private readonly normals: Float32Array;
-  private readonly index: Uint32Array;
+  readonly index: Uint32Array;
   /** Which triangles touch each point: those from `start[i]` to `start[i + 1]` in `around`. */
-  private readonly start: Uint32Array;
-  private readonly around: Uint32Array;
+  readonly start: Uint32Array;
+  readonly around: Uint32Array;
   private readonly steps: Step[] = [];
 
   constructor(readonly geometry: BufferGeometry) {

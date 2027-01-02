@@ -9,9 +9,10 @@ shows the surface in several ways, compares before and after, and exports an STL
 It finds where each photo was taken from, lays the model over it and measures what the photo shows differently.
 With your own Anthropic API key, Claude points out which parts of the face look different, and the app measures
 and applies the corrections. Each one can be switched off, made weaker or stronger, and combined with your own
-changes: pins that move a spot, and brushes that raise, lower or smooth the surface. Two more steps are optional:
-giving the hair strands and building the shoes and hands anew, and putting the colours of the photos onto the
-model, which can then be exported as OBJ or GLB.
+changes: pins that move a spot, and brushes that raise, lower or smooth the surface. A pencil marks a place to be
+corrected on its own, and everything else stays as it is. Two more steps are optional:
+giving the hair strands and building the shoes and hands anew, also from separate photos of them, and putting the
+colours of the photos onto the model, which can then be exported as OBJ or GLB.
 
 The app is in Polish. English can be chosen in the settings.
 

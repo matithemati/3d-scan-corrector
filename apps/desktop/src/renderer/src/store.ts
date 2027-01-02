@@ -1,18 +1,18 @@
-import type { ClaudeModel, ExportSettings, FixSetting, JobRequest, JobStatus, PhotoPin, Pin, Project, RebuildSettings, Role, Touch } from "@scan/api-types";
+import type { ClaudeModel, ExportSettings, FixSetting, JobRequest, JobStatus, MarkedArea, PhotoPin, Pin, Project, RebuildSettings, Role, Subject, Touch } from "@scan/api-types";
 import { create } from "zustand";
 import { getLanguage, type Language, readLanguage, setLanguage } from "../../i18n";
 import { EngineClient } from "./engine";
 import type { Look } from "./looks";
 
 type Shown = Role | "merged";
-export type JobSlot = Shown | "export" | "photos" | "match" | "refine" | "rebuild" | "paint" | `${Role}-check`;
+export type JobSlot = Shown | "export" | "photos" | "shoes" | "hands" | "match" | "refine" | "rebuild" | "paint" | `${Role}-check`;
 
 interface State {
   client: EngineClient | null;
   engineError: string | null;
   project: Project | null;
   shown: Shown;
-  task: "pins" | "export" | "photo" | "refine" | "retouch" | "colours" | "rebuild" | null; // what the main area is used for instead of a scan
+  task: "pins" | "export" | "photo" | "refine" | "mark" | "retouch" | "colours" | "rebuild" | null; // what the main area is used for instead of a scan
   photo: string | null; // which one
   look: Look;
   markFilled: boolean; // shows which colours no photo has
@@ -22,6 +22,7 @@ interface State {
   settingsOpen: boolean;
   claude: ClaudeSettings;
   strokes: { done: Touch[]; undone: Touch[] }; // made by hand, but not applied to the model yet
+  marks: MarkedArea["strokes"]; // made with the pencil, for the current model
   jobs: Partial<Record<JobSlot, JobStatus>>;
   problem: string | null;
 }
@@ -70,6 +71,7 @@ export const useStore = create<State>(() => ({
   settingsOpen: false,
   claude: savedSettings(),
   strokes: { done: [], undone: [] },
+  marks: [],
   jobs: {},
   problem: null,
 }));
@@ -133,7 +135,7 @@ export async function openProject(create: boolean): Promise<void> {
   if (await update((c) => c.openProject(path, create))) {
     const { project } = get();
     const shown = project?.merged ? "merged" : project?.body || !project?.face ? "body" : "face";
-    set({ jobs: {}, shown, task: null, strokes: { done: [], undone: [] } });
+    set({ jobs: {}, shown, task: null, strokes: { done: [], undone: [] }, marks: [] });
   }
 }
 
@@ -170,9 +172,10 @@ export async function importScan(role: Role): Promise<void> {
   }
 }
 
-export async function importPhotos(): Promise<void> {
+/** `of` says whether they show the whole person, or nothing but hands or shoes. */
+export async function importPhotos(of: Subject = "person"): Promise<void> {
   const paths = await window.scan.choosePhotos();
-  if (paths) await run("photos", { kind: "import_photos", paths });
+  if (paths) await run(of === "person" ? "photos" : of, { kind: "import_photos", paths, of });
 }
 
 /** Without a photo, matches all that need it. */
@@ -182,14 +185,28 @@ export async function matchPhotos(photo?: string, lens_35mm: number | null = nul
 
 export async function mergeScans(seam_offset_mm: number, pins: Pin[] | null): Promise<void> {
   if (await run("merged", { kind: "merge", settings: { seam_offset_mm, pins } }))
-    set({ shown: "merged", task: null, strokes: { done: [], undone: [] } });
+    set({ shown: "merged", task: null, strokes: { done: [], undone: [] }, marks: [] });
 }
 
 /** `most` is the price limit that was on screen when the user pressed the button. */
 export async function refine(most_dollars: number): Promise<void> {
-  await run("refine", { kind: "refine", ...get().claude, most_dollars, language: get().language });
+  await run("refine", { kind: "refine", ...get().claude, most_dollars, language: get().language, area: null, wish: "" });
   // A run that fails or is cancelled may still have saved some passes.
   await update((c) => c.getProject());
+}
+
+/** Corrects only what the pencil has marked: with Claude if there is a price limit, else on this computer. */
+export async function correctMarked(claude: { most_dollars: number; wish: string } | null): Promise<void> {
+  const area = { strokes: get().marks };
+  const { model, fallback } = get().claude;
+  const ok = await run(
+    "refine",
+    claude
+      ? { kind: "refine", model, fallback, passes: 1, language: get().language, area, ...claude }
+      : { kind: "even", area },
+  );
+  if (ok) set({ marks: [] });
+  else if (claude) await update((c) => c.getProject());
 }
 
 /** Changes which corrections apply and how strongly, or what was done by hand. */

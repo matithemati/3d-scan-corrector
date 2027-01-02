@@ -14,7 +14,16 @@ from scan_engine.geometry.io import read_stl
 from scan_engine.project.store import Store
 from scan_engine.vision.render import Camera, Renderer, shade_clay
 from tests.fixtures import synthetic as syn
-from tests.fixtures.fake_claude import GOOD_KEY, FakeClaude, error, fix, message, plan
+from tests.fixtures.fake_claude import (
+    GOOD_KEY,
+    FakeClaude,
+    error,
+    fix,
+    marked_fix,
+    marked_plan,
+    message,
+    plan,
+)
 from tests.integration.test_service import follow, put_merged, read_view, run
 from tests.unit.test_match import head
 
@@ -170,7 +179,7 @@ def test_the_user_decides_how_strong_a_correction_is(service, matched):
     assert adjust(service, fixes={f.id: {"on": True}})[-1]["state"] == "succeeded"
     assert reach_of(store) == pytest.approx(usual, abs=1e-9)
     assert "no longer exists" in adjust(service, fixes={"x": {"on": True}})[-1]["error"]
-    for bad in ({f.id: {"on": True, "mm": 9}}, {f.id: {"mm": 1}}):
+    for bad in ({f.id: {"on": True, "mm": 16}}, {f.id: {"mm": 1}}):
         body = {"kind": "adjust", "fixes": bad}
         assert service.post("/jobs", json=body).status_code == 422
 
@@ -207,6 +216,72 @@ def test_retouching_by_hand_goes_on_top_and_stays_through_refining(service, fake
     assert len(store.refined().touches) == 2
     assert adjust(service, touches=[])[-1]["state"] == "succeeded"
     assert store.refined().touches == []
+
+
+def drawn_around(store: Store, at, wide=14.0, radius=8.0):
+    """What the pencil leaves on the current model, and which of its points are clearly outside. Marks are
+    kept in tenths of a millimetre."""
+    v = store.load_mesh(store.current()[0], "clean").vertices
+    middle = v[np.linalg.norm(v - at, axis=1).argmin()]
+    points = v[np.linalg.norm(v - middle, axis=1) < wide]
+    outside = np.linalg.norm(v[:, None] - points[None], axis=2).min(axis=1) > radius + 0.5
+    return {"strokes": [{"points": points.tolist(), "radius": radius}]}, outside
+
+
+def test_only_what_the_pencil_marked_is_corrected(service, fake, matched):
+    store = Store(matched)
+    service.put("/key", json={"key": GOOD_KEY})
+    query = {"model": "claude-sonnet-5-6", "passes": 1, "marked": True}
+    estimate = service.get("/project/refinement/estimate", params=query).json()
+    assert estimate["photos"] == 1 and 0 < estimate["usual_dollars"] < estimate["most_dollars"] < 1
+    before = store.load_mesh("refined", "clean").vertices
+    passes = len(store.refined().passes)
+    area, outside = drawn_around(store, store.frame("abc")[152])
+    ask = REFINE | {
+        "area": area,
+        "wish": "the chin is too far back",
+        "most_dollars": estimate["most_dollars"],
+    }
+    fake.replies = [marked_plan(marked_fix("forward", 3.0)), fake.prefers("after")]
+    assert run(service, **ask)[-1]["state"] == "succeeded"
+    refined = store.refined()
+    assert len(refined.passes) == passes + 1 and refined.passes[-1].marked
+    assert refined.passes[-1].wish == "the chin is too far back"
+    f = refined.passes[-1].fixes[0]
+    assert f.on and f.area.strokes[0].radius == 8
+    after = store.load_mesh("refined", "clean").vertices
+    moved = np.linalg.norm(after - before, axis=1)
+    assert moved.max() > 0.5 and moved[outside].max() < 1e-6
+
+    # On this computer, without Claude and without a photo of the place. The user can weaken it later.
+    service.delete("/key")
+    asked = len(fake.requests)
+    area, outside = drawn_around(store, [60.0, 500.0, 60.0], wide=25)
+    assert run(service, kind="even", area=area)[-1]["state"] == "succeeded"
+    even = store.load_mesh("refined", "clean").vertices
+    moved = np.linalg.norm(even - after, axis=1)
+    f = store.refined().passes[-1].fixes[0]
+    assert moved[outside].max() < 1e-6 and moved.max() == pytest.approx(f.mm, abs=0.02)
+    assert len(fake.requests) == asked and f.change == "even"
+    assert adjust(service, fixes={f.id: {"on": True, "mm": max(0.1, f.mm / 2)}})[-1]["state"] == "succeeded"
+    half = store.load_mesh("refined", "clean").vertices
+    assert np.linalg.norm(half - after, axis=1).max() < moved.max()
+    assert adjust(service, fixes={f.id: {"on": False}})[-1]["state"] == "succeeded"
+    np.testing.assert_allclose(store.load_mesh("refined", "clean").vertices, after, atol=1e-9)
+
+
+def test_marks_that_cannot_be_corrected(service, fake, matched):
+    service.put("/key", json={"key": GOOD_KEY})
+    store = Store(matched)
+    before = store.refined()
+    knee, _ = drawn_around(store, [60.0, 500.0, 60.0])
+    assert "No matched photo shows" in run(service, **REFINE | {"area": knee})[-1]["error"]
+    nowhere = {"strokes": [{"points": [[900, 900, 900]], "radius": 8}]}
+    for request in (REFINE | {"area": nowhere}, {"kind": "even", "area": nowhere}):
+        assert "didn't mark anything" in run(service, **request)[-1]["error"]
+    assert store.refined() == before
+    for bad in ({"area": knee, "passes": 2}, {"wish": "x"}, {"area": {"strokes": []}}):
+        assert service.post("/jobs", json=REFINE | bad).status_code == 422, bad
 
 
 def test_impossible_retouching_changes_nothing(service, matched):

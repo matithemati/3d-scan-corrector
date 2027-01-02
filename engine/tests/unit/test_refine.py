@@ -10,12 +10,14 @@ import pytest
 from PIL import Image
 
 from scan_engine.ai.claude import Claude
+from scan_engine.ai.marked import Marked, on_original, showing
 from scan_engine.ai.refine import (
     PICTURE_PX,
     Head,
     Seen,
     _spoiled,
     cost,
+    cost_marked,
     errors,
     furthest,
     one_pass,
@@ -23,7 +25,7 @@ from scan_engine.ai.refine import (
     state_of,
     taking_part,
 )
-from scan_engine.api.schemas import Fix, Photo, PhotoCamera, PhotoMatch, PhotoTags
+from scan_engine.api.schemas import Fix, MarkedArea, Photo, PhotoCamera, PhotoMatch, PhotoTags
 from scan_engine.geometry.deform import Frame, head_part
 from scan_engine.geometry.mesh import Mesh
 from scan_engine.geometry.repair import crossing_faces
@@ -31,7 +33,17 @@ from scan_engine.vision.camera import pose_of
 from scan_engine.vision.match import match_evidence
 from scan_engine.vision.render import Renderer, shade_clay
 from tests.fixtures import synthetic as syn
-from tests.fixtures.fake_claude import GOOD_KEY, FakeClaude, error, fix, message, pictures, plan
+from tests.fixtures.fake_claude import (
+    GOOD_KEY,
+    FakeClaude,
+    error,
+    fix,
+    marked_fix,
+    marked_plan,
+    message,
+    pictures,
+    plan,
+)
 from tests.unit.test_match import HEAD, head, model, pose_at, seen
 
 MODEL = "claude-sonnet-5-6"
@@ -55,7 +67,7 @@ def scan() -> Head:
     def crosses(changed: Mesh) -> bool:
         return bool(crossing_faces(Mesh(changed.vertices[used], part.faces)).any())
 
-    return Head(mesh, model(), Frame(model().landmarks, HEAD, seam), crosses)
+    return Head(mesh, model(), Frame(model().landmarks, HEAD, seam, mesh), crosses)
 
 
 def photo_of(rays: Renderer, yaw: float, angle: str, name: str) -> Seen:
@@ -97,12 +109,12 @@ def start():
     return state_of(scan(), scan().mesh, photos())
 
 
-def go(claude=None, history=(), state=None, flip=False, language="en"):
+def go(claude=None, history=(), state=None, flip=False, language="en", marked=None):
     names = (f"f{i}" for i in range(100))
     claude = claude or Claude(GOOD_KEY, MODEL, True, 10.0)
     state, quiet = state or start(), lambda *_: None
     return one_pass(
-        scan(), photos(), state, list(history), claude, lambda: next(names), flip, quiet, language
+        scan(), photos(), state, list(history), claude, lambda: next(names), flip, quiet, language, marked
     )
 
 
@@ -296,3 +308,96 @@ def test_which_photos_take_part():
     ]
     assert [p.id for p in taking_part(several, "abc")] == ["big", "side", "small"]
     assert len(taking_part([make(str(i), "front", i) for i in range(9)], "abc")) == 5
+
+
+def pencil(points, radius) -> MarkedArea:
+    return MarkedArea(strokes=[{"points": points.tolist(), "radius": radius}])
+
+
+def mark(at, radius=8.0, wide=14.0, wish=""):
+    """The place the pencil marks, and the photos that show it. Here both always have to."""
+    v = scan().mesh.vertices
+    middle = v[np.linalg.norm(v - at, axis=1).argmin()]
+    drawn = v[np.linalg.norm(v - middle, axis=1) < wide]
+    area, inside = on_original(scan().frame, scan().mesh, pencil(drawn, radius))
+    found = showing(scan().mesh, start().model.rays, photos(), HEAD, inside)
+    order = [next(view for s, view in found if s is photo) for photo in photos()]
+    return Marked(area, inside, order, wish)
+
+
+def tip_of_the_nose():
+    v = scan().mesh.vertices
+    near = np.linalg.norm(v[:, :2] - HEAD[:2], axis=1) < 15
+    return v[near][v[near][:, 2].argmax()]
+
+
+@pytest.mark.parametrize("flip", [False, True])
+def test_only_the_marked_place_is_corrected(fake, flip):
+    marked = mark(tip_of_the_nose(), wish='the "nose" is\ntoo short')
+    fake.replies = [marked_plan(marked_fix("forward", 3.0)), fake.prefers("after")]
+    done, after, problem = go(flip=flip, marked=marked)
+    f = done.fixes[0]
+    assert problem is None and f.on and f.region == "area" and f.measured and 1 < f.mm <= 8
+    assert done.marked and done.scores[0].region == "area" and done.error_after < done.error_before
+    moved = np.linalg.norm(after.mesh.vertices - scan().mesh.vertices, axis=1)
+    assert moved[marked.inside].max() > 1 and moved[~marked.inside].max() == 0
+    np.testing.assert_array_equal(shaped(scan(), done.fixes).vertices, after.mesh.vertices)
+    assert shaped(scan(), [Fix(**json.loads(f.model_dump_json()))]).vertices[marked.inside] == pytest.approx(
+        after.mesh.vertices[marked.inside]
+    )
+    # Claude sees a close look with a yellow line around the place, and what the user wrote.
+    for request, count in zip(fake.requests, (8, 6), strict=True):
+        images = [np.asarray(Image.open(io.BytesIO(base64.b64decode(p)))) for p in pictures(request)]
+        assert len(images) == count
+        for image in images:
+            yellow = (np.abs(image.astype(int) - [255, 215, 0]).sum(axis=-1) < 10).mean()
+            assert 0.001 < yellow < 0.05
+    text = json.dumps(fake.requests[0]["messages"])
+    assert "too short" in text and "only about" not in text and "Measured in view" not in text
+    assert "yellow line" in fake.requests[0]["system"] and "yellow line" in fake.requests[1]["system"]
+
+
+def test_the_outline_of_a_marked_place_can_be_matched(fake):
+    fake.replies = [marked_plan(marked_fix("match_outline", view=1)), fake.prefers("after")]
+    marked = mark(tip_of_the_nose())
+    done, after, _ = go(marked=marked)
+    f = done.fixes[0]
+    assert f.on and len(f.points) >= 8 and f.mm > 1
+    assert nose_tip(after.mesh) > nose_tip(scan().mesh) + 0.5
+
+
+def test_nonsense_about_a_marked_place_does_no_harm(fake):
+    wild = [
+        marked_fix("raise", where="spot"),
+        marked_fix("raise", where="spot", spot={"x_percent": 1, "y_percent": 1}),
+        marked_fix("raise", view=9),
+        *[marked_fix("to_persons_left", 1e9)] * 9,
+    ]
+    fake.replies = [marked_plan(*wild), fake.prefers("after")]
+    marked = mark(tip_of_the_nose())
+    done, after, _ = go(marked=marked)
+    assert len(done.fixes) == 8 and {f.outcome for f in done.fixes[:3]} == {"impossible"}
+    assert furthest(scan(), after.mesh) <= 15 and not scan().crosses(after.mesh)
+    assert (after.mesh.vertices == scan().mesh.vertices)[~marked.inside].all()
+
+
+def test_which_photos_show_a_marked_place():
+    def seen_by(at):
+        v = scan().mesh.vertices
+        middle = v[np.linalg.norm(v - at, axis=1).argmin()]
+        points = v[np.linalg.norm(v - middle, axis=1) < 10]
+        _, inside = on_original(scan().frame, scan().mesh, pencil(points, 6))
+        return [s.photo.id for s, _ in showing(scan().mesh, start().model.rays, photos(), HEAD, inside)]
+
+    assert sorted(seen_by(tip_of_the_nose())) == ["p1", "p2"]
+    assert seen_by(HEAD + [70, 0, -50]) == ["p1"]  # the left side of the head, towards the back
+    assert seen_by(HEAD - [70, 0, 50]) == []  # the right side is in neither
+    assert seen_by(np.array([0.0, 900, 120])) == []  # no photo of the body was matched
+
+
+def test_the_estimate_for_a_marked_place_covers_the_bill(fake):
+    usual, most = cost_marked(2, MODEL, False)
+    assert 0.02 < usual < most / 2 < 0.5
+    fake.replies = [marked_plan(marked_fix("forward")), fake.prefers("after")]
+    marked = mark(tip_of_the_nose(), wish="x" * 300)
+    assert go(Claude(GOOD_KEY, MODEL, False, most), marked=marked)[2] is None

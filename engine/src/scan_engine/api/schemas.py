@@ -170,9 +170,13 @@ class RebuildSettings(ApiModel):
     def any_but_hands(self) -> bool:
         return self.hair > 0 or self.shoes != "scan"
 
-    @property
-    def needs_photos(self) -> bool:
-        return self.any_but_hands or self.hands == "meshy"
+    def needs_photos(self, close_ups: set[Subject]) -> bool:
+        """Whether photos of the whole person are needed, given what there are photos of on their own."""
+        return (
+            self.hair > 0
+            or (self.shoes != "scan" and "shoes" not in close_ups)
+            or (self.hands == "meshy" and "hands" not in close_ups)
+        )
 
     @property
     def any(self) -> bool:
@@ -294,9 +298,13 @@ class PhotoMatch(ApiModel):
     differences: list[Difference]
 
 
+Subject = Literal["person", "hands", "shoes"]
+
+
 class PhotoTags(ApiModel):
     angle: Angle
     framing: Framing
+    side: Literal["left", "right", "both"] = "both"  # which hands or shoes a close-up of them shows
 
 
 class Photo(ApiModel):
@@ -308,6 +316,7 @@ class Photo(ApiModel):
     confirmed: bool  # detected with confidence, or set by the user
     face_px: int
     focal_35mm: float | None
+    of: Subject = "person"  # photos of nothing but hands or shoes are never matched with the whole model
     match: PhotoMatch | None = None
 
 
@@ -326,6 +335,24 @@ Outcome = Literal[
     "too_far",
 ]
 Verdict = Literal["before", "after", "same"]
+
+
+class PencilStroke(ApiModel):
+    """Marks everything within `radius` of these places on the surface. Where a stroke went around a place,
+    they also fill it."""
+
+    points: list[Finite] = Field(min_length=1, max_length=6000)
+    radius: float = Field(ge=2, le=40)
+
+
+class MarkedArea(ApiModel):
+    strokes: list[PencilStroke] = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def _not_endless(self) -> MarkedArea:
+        if sum(len(s.points) for s in self.strokes) > 8000:
+            raise ValueError("Too much is marked at once")
+        return self
 
 
 class Fix(ApiModel):
@@ -348,6 +375,7 @@ class Fix(ApiModel):
     points: list[Point] = []
     moves: list[Point] = []
     radius: float = 12.0
+    area: MarkedArea | None = None  # nothing outside it moves; on the model before any change
 
 
 class RegionScore(ApiModel):
@@ -366,6 +394,8 @@ class RefinePass(ApiModel):
     verdict: Verdict | None  # which Claude found closer to the photos, not knowing which was which
     verdict_reason: str
     dollars: float
+    marked: bool = False  # only about a place that the user marked
+    wish: str = ""  # what the user wrote about it
 
 
 class Touch(ApiModel):
@@ -483,6 +513,7 @@ class ExportRequest(ApiModel):
 class ImportPhotosRequest(ApiModel):
     kind: Literal["import_photos"]
     paths: list[str] = Field(min_length=1, max_length=50)
+    of: Subject = "person"
 
 
 class MatchPhotosRequest(ApiModel):
@@ -507,11 +538,28 @@ class RefineRequest(ApiModel):
     fallback: bool  # let another Claude model answer if the chosen one declines
     most_dollars: float = Field(gt=0, le=100)  # what the user agreed to; no request may exceed it
     language: Language = "en"  # that Claude explains its corrections in
+    area: MarkedArea | None = None  # on the current model; only this place is looked at and corrected
+    wish: str = Field(default="", max_length=300)  # what the user says is wrong there
+
+    @model_validator(mode="after")
+    def _once(self) -> RefineRequest:
+        if self.area and self.passes > 1:
+            raise ValueError("A marked area is corrected in one pass")
+        if self.wish and not self.area:
+            raise ValueError("What is wrong belongs to a marked area")
+        return self
+
+
+class EvenRequest(ApiModel):
+    """Evens out a place that the user marked, on this computer."""
+
+    kind: Literal["even"]
+    area: MarkedArea  # on the current model
 
 
 class FixSetting(ApiModel):
     on: bool
-    mm: float | None = Field(default=None, ge=0.1, le=4)  # None is the amount that was measured
+    mm: float | None = Field(default=None, ge=0.1, le=15)  # None is the amount that was measured
 
 
 class AdjustRequest(ApiModel):
@@ -544,6 +592,7 @@ JobRequest = Annotated[
     | ImportPhotosRequest
     | MatchPhotosRequest
     | RefineRequest
+    | EvenRequest
     | AdjustRequest
     | RebuildRequest
     | PaintRequest,

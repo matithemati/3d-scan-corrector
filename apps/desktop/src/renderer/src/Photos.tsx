@@ -3,6 +3,7 @@ import { fromEngine, t, type Text } from "../../i18n";
 import type { PhotoImage } from "./engine";
 import { currentModel } from "./geometry";
 import { type Status, status } from "./overlay";
+import { photosOf } from "./parts";
 import { Progress } from "./Progress";
 import { cancel, importPhotos, matchPhotos, update, useStore } from "./store";
 import { useLoaded } from "./Viewer";
@@ -51,7 +52,8 @@ export function usePicture(id: string | null, size: PhotoImage, version = "") {
 }
 
 export function Photos() {
-  const photos = useStore((s) => s.project?.photos ?? []);
+  const project = useStore((s) => s.project);
+  const photos = project ? photosOf(project, "person") : [];
   const job = useStore((s) => s.jobs.photos);
   const current = useCurrent();
   const match = useStore((s) => s.jobs.match);

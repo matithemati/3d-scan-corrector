@@ -255,7 +255,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Estimate */
+        /**
+         * Estimate
+         * @description For a marked place, which photos show it only turns out later, so this is the most it can be.
+         */
         get: operations["estimateRefinement"];
         put?: never;
         post?: never;
@@ -461,6 +464,18 @@ export interface components {
             /** Most Dollars */
             most_dollars: number;
         };
+        /**
+         * EvenRequest
+         * @description Evens out a place that the user marked, on this computer.
+         */
+        EvenRequest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "even";
+            area: components["schemas"]["MarkedArea"];
+        };
         /** ExportRequest */
         ExportRequest: {
             /**
@@ -606,12 +621,12 @@ export interface components {
              * Region
              * @enum {string}
              */
-            region: "forehead" | "brows" | "eyes" | "nose" | "nose_bridge" | "nose_tip" | "nostrils" | "jaw" | "chin" | "spot" | "seam";
+            region: "forehead" | "brows" | "eyes" | "nose" | "nose_bridge" | "nose_tip" | "nostrils" | "jaw" | "chin" | "spot" | "seam" | "area";
             /**
              * Change
              * @enum {string}
              */
-            change: "raise" | "lower" | "forward" | "back" | "to_persons_left" | "to_persons_right" | "apart" | "together" | "widen" | "narrow" | "lengthen" | "shorten" | "fuller" | "flatter" | "match_outline" | "smooth" | "sharpen";
+            change: "raise" | "lower" | "forward" | "back" | "to_persons_left" | "to_persons_right" | "apart" | "together" | "widen" | "narrow" | "lengthen" | "shorten" | "fuller" | "flatter" | "match_outline" | "smooth" | "sharpen" | "even";
             /**
              * Side
              * @enum {string}
@@ -669,6 +684,7 @@ export interface components {
              * @default 12
              */
             radius: number;
+            area: components["schemas"]["MarkedArea"] | null;
         };
         /** FixSetting */
         FixSetting: {
@@ -706,6 +722,12 @@ export interface components {
             kind: "import_photos";
             /** Paths */
             paths: string[];
+            /**
+             * Of
+             * @default person
+             * @enum {string}
+             */
+            of: "person" | "hands" | "shoes";
         };
         /** ImportScanRequest */
         ImportScanRequest: {
@@ -760,6 +782,11 @@ export interface components {
         KeyStatus: {
             /** Saved */
             saved: boolean;
+        };
+        /** MarkedArea */
+        MarkedArea: {
+            /** Strokes */
+            strokes: components["schemas"]["PencilStroke"][];
         };
         /** MatchPhotosRequest */
         MatchPhotosRequest: {
@@ -890,6 +917,21 @@ export interface components {
             /** Photos */
             photos?: string[] | null;
         };
+        /**
+         * PencilStroke
+         * @description Marks everything within `radius` of these places on the surface. Where a stroke went around a place,
+         *     they also fill it.
+         */
+        PencilStroke: {
+            /** Points */
+            points: [
+                number,
+                number,
+                number
+            ][];
+            /** Radius */
+            radius: number;
+        };
         /** Photo */
         Photo: {
             /** Id */
@@ -900,13 +942,19 @@ export interface components {
             width: number;
             /** Height */
             height: number;
-            tags: components["schemas"]["PhotoTags"];
+            tags: components["schemas"]["PhotoTags-Output"];
             /** Confirmed */
             confirmed: boolean;
             /** Face Px */
             face_px: number;
             /** Focal 35Mm */
             focal_35mm: number | null;
+            /**
+             * Of
+             * @default person
+             * @enum {string}
+             */
+            of: "person" | "hands" | "shoes";
             match: components["schemas"]["PhotoMatch"] | null;
         };
         /**
@@ -986,7 +1034,7 @@ export interface components {
             ];
         };
         /** PhotoTags */
-        PhotoTags: {
+        "PhotoTags-Input": {
             /**
              * Angle
              * @enum {string}
@@ -997,6 +1045,31 @@ export interface components {
              * @enum {string}
              */
             framing: "close_up" | "upper_body" | "full_body";
+            /**
+             * Side
+             * @default both
+             * @enum {string}
+             */
+            side: "left" | "right" | "both";
+        };
+        /** PhotoTags */
+        "PhotoTags-Output": {
+            /**
+             * Angle
+             * @enum {string}
+             */
+            angle: "front" | "left_three_quarter" | "right_three_quarter" | "left_profile" | "right_profile" | "back";
+            /**
+             * Framing
+             * @enum {string}
+             */
+            framing: "close_up" | "upper_body" | "full_body";
+            /**
+             * Side
+             * @default both
+             * @enum {string}
+             */
+            side: "left" | "right" | "both";
         };
         /**
          * Pin
@@ -1176,6 +1249,16 @@ export interface components {
             verdict_reason: string;
             /** Dollars */
             dollars: number;
+            /**
+             * Marked
+             * @default false
+             */
+            marked: boolean;
+            /**
+             * Wish
+             * @default
+             */
+            wish: string;
         };
         /** RefineRequest */
         RefineRequest: {
@@ -1201,6 +1284,12 @@ export interface components {
              * @enum {string}
              */
             language: "pl" | "en";
+            area?: components["schemas"]["MarkedArea"] | null;
+            /**
+             * Wish
+             * @default
+             */
+            wish: string;
         };
         /** Refinement */
         Refinement: {
@@ -1633,7 +1722,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PhotoTags"];
+                "application/json": components["schemas"]["PhotoTags-Input"];
             };
         };
         responses: {
@@ -1923,6 +2012,7 @@ export interface operations {
                 model: "claude-sonnet-5-6" | "claude-opus-5-6";
                 passes: number;
                 fallback?: boolean;
+                marked?: boolean;
             };
             header?: never;
             path?: never;
@@ -1959,7 +2049,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ImportScanRequest"] | components["schemas"]["PrepareScanRequest"] | components["schemas"]["CheckScanRequest"] | components["schemas"]["MergeRequest"] | components["schemas"]["ExportRequest"] | components["schemas"]["ImportPhotosRequest"] | components["schemas"]["MatchPhotosRequest"] | components["schemas"]["RefineRequest"] | components["schemas"]["AdjustRequest"] | components["schemas"]["RebuildRequest"] | components["schemas"]["PaintRequest"];
+                "application/json": components["schemas"]["ImportScanRequest"] | components["schemas"]["PrepareScanRequest"] | components["schemas"]["CheckScanRequest"] | components["schemas"]["MergeRequest"] | components["schemas"]["ExportRequest"] | components["schemas"]["ImportPhotosRequest"] | components["schemas"]["MatchPhotosRequest"] | components["schemas"]["RefineRequest"] | components["schemas"]["EvenRequest"] | components["schemas"]["AdjustRequest"] | components["schemas"]["RebuildRequest"] | components["schemas"]["PaintRequest"];
             };
         };
         responses: {
