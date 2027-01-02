@@ -357,6 +357,22 @@ def test_only_the_marked_place_is_corrected(fake, flip):
     assert "yellow line" in fake.requests[0]["system"] and "yellow line" in fake.requests[1]["system"]
 
 
+@pytest.mark.parametrize(("doubt", "kept"), [(1.5, True), (2.5, False)])
+def test_a_weak_contradiction_does_not_overrule_the_user(fake, monkeypatch, doubt, kept):
+    """Measured on the nose of a clay face, one and the same width can be off by 3 mm."""
+    import scan_engine.ai.refine as refine
+
+    known = 0.2
+    monkeypatch.setattr(refine._Pass, "evidence", lambda *_: (-doubt / known**0.5, known))
+    fake.replies = [marked_plan(marked_fix("forward", 3.0)), fake.prefers("after")]
+    f = go(marked=mark(tip_of_the_nose()))[0].fixes[0]
+    assert f.on == kept and not f.measured
+    assert f.outcome == ("kept" if kept else "contradicted") and (f.mm < 3 if kept else f.mm == 0)
+    # Where Claude alone saw a difference, less is enough.
+    fake.replies = [plan(fix("nose_tip", "forward", 2.0))]
+    assert go()[0].fixes[0].outcome == "contradicted"
+
+
 def test_the_outline_of_a_marked_place_can_be_matched(fake):
     fake.replies = [marked_plan(marked_fix("match_outline", view=1)), fake.prefers("after")]
     marked = mark(tip_of_the_nose())

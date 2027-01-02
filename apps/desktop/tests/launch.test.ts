@@ -646,13 +646,14 @@ test("corrects only what the pencil has marked", async () => {
   await last.getByLabel(/^Marked place evened out/).click();
   await region("Corrections").getByText("1 correction and 1 change by hand are part of the model.").waitFor();
 
-  await around(0, 0, 0.08);
-  await correct.getByLabel("What is wrong there? (optional)").fill("The nose is too flat");
+  // Not the nose: what the detector measures on this face differs between computers, and could speak against it.
+  await around(0, 0.18, 0.05);
+  await correct.getByLabel("What is wrong there? (optional)").fill("The forehead is too flat");
   expect(await correct.innerText()).toMatch(/about \$0\.\d\d[\s\S]*never more[\s\S]*close-up of the marked place from 1 photo/);
   await correct.getByRole("button", { name: "Correct with Claude" }).click();
   const fix = last.getByLabel(/^Marked place fuller, \d\.\d mm/);
   await fix.waitFor();
-  expect(await last.innerText()).toContain("The nose is too flat");
+  expect(await last.innerText()).toContain("The forehead is too flat");
   expect(await fix.isChecked()).toBe(true);
   const after = await view3d();
   expect(await apart(original, after)).toBeGreaterThan(1000);

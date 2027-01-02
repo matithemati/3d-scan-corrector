@@ -446,6 +446,8 @@ every vertex outside keeps its exact position.
 - **With Claude:** it gets close-ups of the place from the best matching photos and from the model, with the mark drawn
   in, and what the user wrote. It picks a change and a strength. The usual rules hold: nothing may cross itself, and a
   blind comparison of before and after has to favour the change.
+- **The user's mark weighs more than a weak measurement:** the photos have to contradict a change by twice their
+  uncertainty to rule it out, elsewhere once is enough. Measured on Windows, one and the same nose came out differently.
 - **Even out** is free and local: the surface inside is drawn anew from what is around it.
 - Both are stored as passes of corrections, so they can be made weaker, switched off or taken back.
 

@@ -74,6 +74,8 @@ LEAST_MM = 0.3  # smaller changes can't be seen
 HINT_MM = {"high": 1.0, "medium": 1.5, "low": 2.5}  # how far off Claude's amounts may be
 USUAL_MM = 1.5  # the scan is rarely further off than this
 MARKED_MM = 3.0  # but it is where the user says so
+DOUBT = 1.0  # how many times their uncertainty the photos have to contradict a change, to rule it out
+MARKED_DOUBT = 2.0  # more where the user says so, since one in six does by chance. Claude compares anyway.
 WORSE = 1.0  # the errors may not grow by more than this
 SIDE_EFFECT = 2.0  # except next to a correction that gains at least five times as much
 MOST_PHOTOS = 5  # four pictures each, and 20 are the limit
@@ -509,7 +511,7 @@ class _Pass:
             else:
                 shape = field_of(self.head.frame, edit)
                 best, known = self.evidence(shape)
-                if best * np.sqrt(known) < -1:
+                if best * np.sqrt(known) < -(DOUBT if self.marked is None else MARKED_DOUBT):
                     fix.outcome = "contradicted"
                     return fix
                 fix.measured = known > 0.25 and best > 0
